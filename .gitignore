@@ -9,5 +9,6 @@
 .externalNativeBuild/
 .cxx/
 *.keystore
+!app/debug.keystore
 *.jks
 muse-pairing.json
