@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MuseDive</string>
+    <string name="accessibility_service_label">MuseDive コントローラー</string>
+    <string name="accessibility_service_description">ペアリング済みの Muse エージェントが画面の読み取り、スクリーンショット取得、タップ、スワイプ、文字入力を行えるようにします。</string>
+
+    <string name="status_idle">待機前</string>
+    <string name="status_waiting">指示を待機中</string>
+    <string name="status_running">指示を実行中</string>
+    <string name="status_not_paired">未ペアリング</string>
+    <string name="status_paired_disconnected">ペアリング済み（未接続）</string>
+    <string name="status_checking_vm">Muse VM を確認中…</string>
+    <string name="status_renewing_token">トークンを更新中…</string>
+    <string name="status_token_expired">トークンの期限が切れました。再ペアリングしてください。</string>
+    <string name="status_connecting">Muse (%1$s) へ接続中…</string>
+    <string name="status_connected">Muse に接続済み</string>
+    <string name="status_unpaired">Muse 側でこの端末が解除されました</string>
+    <string name="status_retrying">Muse VM に接続できません（再試行中…）</string>
+
+    <string name="action_prepare_wait">準備して待機する</string>
+    <string name="action_stop">停止</string>
+    <string name="action_setup">セットアップ</string>
+    <string name="action_details">詳細</string>
+    <string name="action_muse_link">Muse 連携</string>
+    <string name="action_plan_editor">手順テスト</string>
+    <string name="action_click_test">クリックテスト</string>
+    <string name="action_open_accessibility">ユーザー補助設定を開く</string>
+    <string name="action_request_notifications">通知を許可する</string>
+    <string name="action_import_json">ペアリング JSON を読み込む</string>
+    <string name="action_forget_pairing">ペアリングを解除</string>
+    <string name="action_run_plan">手順を実行</string>
+    <string name="action_back">戻る</string>
+
+    <string name="setup_title">セットアップ</string>
+    <string name="setup_step_accessibility">MuseDive ユーザー補助サービスを有効化</string>
+    <string name="setup_step_accessibility_desc">外部ハードウェアなしで画面要素の読み取り、スクリーンショット取得（Android 11+）、タップ・スワイプ・文字入力を行うために必要です。</string>
+    <string name="setup_step_notifications">フォアグラウンド通知を許可</string>
+    <string name="setup_step_notifications_desc">他アプリへ切り替えても Muse 接続を維持するために使用します。</string>
+    <string name="setup_step_muse">Muse とペアリング</string>
+    <string name="setup_step_muse_desc">muse-pair や Muse Gadget SDK で作成した muse-pairing.json を読み込みます。</string>
+
+    <string name="muse_link_title">Muse 連携</string>
+    <string name="muse_link_hint">muse-pairing.json の内容を貼り付けてください（node_id, access_token, refresh_token…）</string>
+    <string name="muse_link_node">ノード ID: %1$s</string>
+    <string name="muse_link_error_format">ペアリング JSON の形式が正しくありません。</string>
+    <string name="muse_link_saved">ペアリング情報を安全に保存しました。</string>
+
+    <string name="details_title">詳細</string>
+    <string name="click_test_title">クリックテスト</string>
+    <string name="click_test_hint">赤い的をタップするか、セルフタップテストを実行してユーザー補助ジェスチャーを確認します。</string>
+    <string name="click_test_run">セルフタップを実行</string>
+    <string name="plan_editor_title">手順テスト</string>
+    <string name="plan_editor_hint">ユーザー補助経由でローカル実行する ADVPILOT 1 手順を入力してください。</string>
+
+    <string name="fgs_channel_name">MuseDive 待機セッション</string>
+    <string name="fgs_notification_title">MuseDive が指示を待機中です</string>
+    <string name="fgs_notification_text">Muse に接続中。操作を止めるには MuseDive を開いて「停止」を押してください。</string>
+    <string name="hint_setup_needed">待機する前にセットアップを完了してください。</string>
+</resources>
