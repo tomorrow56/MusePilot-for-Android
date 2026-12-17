@@ -1,6 +1,6 @@
 # MuseDive for Android
 
-[English](README.md) · [必要なもの](#必要なもの) · [セットアップ](#android-でのセットアップ) · [muse-pairing.json の取得と設定](#muse-pairingjson-の取得と設定) · [提供コマンド一覧](#提供コマンド一覧muse-ガジェットコマンド)
+[English](README.md) · [必要なもの](#必要なもの) · [セットアップ](#android-でのセットアップ) · [ペアリング方法](#muse-とのペアリング方法) · [提供コマンド一覧](#提供コマンド一覧muse-ガジェットコマンド)
 
 [MuseDive for iPhone](https://github.com/notef-neighbor/musedive-iphone) の Android 版です。
 
@@ -33,7 +33,7 @@ iPhone 版と異なり **ESP32 基板や外付け Bluetooth HID は不要** で�
 
 - **Android 端末**（Android 8.0 / API 26 以上。スクリーンショット取得には Android 11 / API 30 以上が必要）
 - **Muse アカウント ＆ SDK トークン**（[gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens) で `mgst_...` を発行）
-- **初回ペアリング用の PC**（`muse-pairing.json` を 1 回だけ生成するために使用。運用時は不要）
+- **PC 不要で端末単体ペアリング可能**（BLE ペリフェラル対応 Android 端末であれば、アプリ内から直接 Muse アプリとペアリングできます）
 
 ---
 
@@ -51,65 +51,36 @@ iPhone 版と異なり **ESP32 基板や外付け Bluetooth HID は不要** で�
 ## Android でのセットアップ
 
 1. APK を Android 端末にインストールします（`adb install app/build/outputs/apk/debug/app-debug.apk`、または端末上で APK を直接開いてインストール）。
-2. **MuseDive** を開き、**「はじめの設定」** の 3 項目を順番に設定します：
-   - **01（ユーザー補助）**: Android の設定 → ユーザー補助 → **MuseDive Controller** をオンにする
+2. **MuseDive** を開き、**「セットアップ」** の 3 項目を順番に設定します：
+   - **01（ユーザー補助）**: Android の設定 → ユーザー補助 → **MuseDive コントローラー** をオンにする
    - **02（通知）**: Android 13 以上の場合、フォアグラウンドサービス用の通知を許可する
-   - **03（Muse とつなぐ）**: 下の手順で `muse-pairing.json` を取り込む
-3. ホーム画面に戻り、**「準備して待機する」** をタップします。「指示を待っています」になれば、Muse から Android を操作できます。
+   - **03（Muse とペアリング）**: 下の **BLE ペアリング（端末単体）** で直接ペアリングする（既存の `muse-pairing.json` 読み込みにも対応）
+3. ホーム画面に戻り、**「準備して待機する」** をタップします。「指示を待機中」になれば、Muse から Android を操作できます。
 
 ---
 
-## `muse-pairing.json` の取得と設定
+## Muse とのペアリング方法
 
-`muse-pairing.json` は、Muse アプリと 1 回だけ BLE ペアリングして取得する認証情報（ノード ID とトークン）の JSON ファイルです。
-
-### 1. `muse-pairing.json` を作成する（初回のみ）
+### 方法 1: Android 端末単体で BLE ペアリングする（推奨・PC 不要）
 
 1. [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens) で SDK トークン（`mgst_...`）を発行します。
-2. 次のいずれかの方法で Muse アプリと 1 回だけペアリングし、ペアリング JSON を取得します：
-   - **Mac を使う場合（`musedive-iphone` のスクリプト）**:
-     ```sh
-     bash Scripts/muse-pair.sh --token-file /path/to/sdk-token --out Config/muse-pairing.json
-     ```
-     実行中に Muse アプリで **Settings → Devices → Developer mode → Allow community devices → `+` → `MG-mac`** を選ぶと、`Config/muse-pairing.json` が生成されます。
-   - **Linux / Raspberry Pi などを使う場合**:
-     Meta 公式の [Muse Gadget SDK](https://github.com/facebookincubator/muse-gadget-sdk) でペアリングを実行すると保存されるペアリング JSON を使えます。
+2. MuseDive の **セットアップ → Muse 連携** を開き、**「ble ペアリング（端末単体）」** の入力欄に `mgst_...` を貼り付けて **「BLE ペアリングを開始」** をタップします（Bluetooth 権限を求められたら許可してください）。
+3. Muse アプリを開き、**Settings → Devices → Developer mode → Allow community devices → `＋`** からこの Android 端末を選択します。
+   - 端末の Bluetooth スタックによっては同一端末内での BLE ループバック接続ができない場合があります。その場合は、別スマホの Muse アプリから同じ操作を行ってください。
+4. Community Pairing v5（P-256 ECDH + HKDF-SHA256 + AES-GCM）と `/fetch_vms` 検証が完了すると、認証情報が自動で `EncryptedSharedPreferences` に保存されます。
 
-`muse-pairing.json` に必要な項目は次のとおりです（`node_id`・`access_token`・`refresh_token` の 3 つが必須、それ以外は省略可）：
+### 方法 2: `muse-pairing.json` を取り込む（既存の鍵がある場合・代替手段）
 
-```json
-{
-  "node_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-  "access_token": "eyJ...",
-  "refresh_token": "eyJ...",
-  "username": "your-name",
-  "api_url_v2": "https://api.muse.ai",
-  "noise_host": "hatch.metaaivm.com",
-  "preferred_vm_id": ""
-}
-```
+Mac（`musedive-iphone` の `Scripts/muse-pair.sh`）や Linux（[Muse Gadget SDK](https://github.com/facebookincubator/muse-gadget-sdk)）で生成した `muse-pairing.json` を使うこともできます。
 
-### 2. Android の MuseDive に取り込む（2 通りの方法）
-
-#### 方法 A: アプリ画面から貼り付ける（一番簡単）
-
-1. MuseDive で **はじめの設定 → Muse とつなぐ**（または **くわしく → Muse とつなぐ**）を開きます。
-2. `muse-pairing.json` の中身（`{ ... }` 全体）をテキスト欄に貼り付けます。
-3. **「JSON を取り込む」** をタップします。
-
-取り込みに成功すると暗号化保存され、すぐに Muse VM へ接続できるようになります。
-
-#### 方法 B: PC から `adb` で流し込む（デバッグビルド向け）
-
-端末で長い JSON をコピペしたくない場合は、USB 接続した PC からアプリのキャッシュ領域へ流し込めます（非 root 端末でも `run-as` で書き込めます）：
-
-```sh
-adb shell "run-as gg.neighbor.musedive sh -c 'cat > cache/muse-pairing.json'" < muse-pairing.json
-adb shell am force-stop gg.neighbor.musedive
-adb shell am start -n gg.neighbor.musedive/.MainActivity
-```
-
-アプリを起動すると `cacheDir/muse-pairing.json` が自動で `EncryptedSharedPreferences` へ取り込まれ、キャッシュ上の平文ファイルは即座に削除されます。
+- **アプリ画面から貼り付ける**: **Muse 連携** 画面の下部にある `muse-pairing.json` 欄へ `{ ... }` 全体を貼り付け、**「ペアリング JSON を読み込む」** をタップします。
+- **PC から `adb` で流し込む（デバッグビルド向け）**:
+  ```sh
+  adb shell "run-as gg.neighbor.musedive sh -c 'cat > cache/muse-pairing.json'" < muse-pairing.json
+  adb shell am force-stop gg.neighbor.musedive
+  adb shell am start -n gg.neighbor.musedive/.MainActivity
+  ```
+  次回起動時に `EncryptedSharedPreferences` へ自動取り込みされ、キャッシュ上の平文ファイルは即座に削除されます。
 
 ---
 

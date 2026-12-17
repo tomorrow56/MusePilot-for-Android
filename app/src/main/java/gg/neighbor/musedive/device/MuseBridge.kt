@@ -103,6 +103,11 @@ class MuseBridge(private val context: Context) {
     fun importPairingJson(jsonText: String): String? {
         val parsed = MusePairingRecord.fromJsonString(jsonText)
             ?: return "The pairing JSON is not in the right format"
+        savePairingRecord(parsed)
+        return null
+    }
+
+    fun savePairingRecord(parsed: MusePairingRecord) {
         savePairing(parsed)
         record = parsed
         _state.update {
@@ -112,7 +117,6 @@ class MuseBridge(private val context: Context) {
                 status = "Paired (not connected)",
             )
         }
-        return null
     }
 
     fun forget() {

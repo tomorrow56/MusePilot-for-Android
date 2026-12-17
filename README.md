@@ -34,13 +34,16 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Open **MuseDive → Setup**:
    - **01**: Enable **MuseDive Controller** in Android Accessibility Settings.
    - **02**: Allow notifications (Android 13+) for the foreground service.
-   - **03**: Paste your `muse-pairing.json` in **Muse Link** (or stage it via `adb` for debug builds):
-     ```sh
-     adb shell "run-as gg.neighbor.musedive sh -c 'cat > cache/muse-pairing.json'" < muse-pairing.json
-     adb shell am force-stop gg.neighbor.musedive
-     adb shell am start -n gg.neighbor.musedive/.MainActivity
-     ```
-     On next launch, MuseDive imports the file into `EncryptedSharedPreferences` and immediately deletes the plaintext cache file.
+   - **03**: Open **Muse Link** and pair directly on-device via BLE:
+     1. Issue an SDK token (`mgst_...`) at [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens).
+     2. Paste the token into **BLE pairing (on-device)** and tap **Start BLE pairing** (grant Bluetooth permissions when prompted).
+     3. In the Muse app, go to **Settings → Devices → Developer mode → Allow community devices → `+`** and select your Android device. Credentials are verified against `/fetch_vms` and saved directly into `EncryptedSharedPreferences`.
+     4. *(Optional alternative)* You can still paste an existing `muse-pairing.json` or stage it via `adb` for debug builds:
+        ```sh
+        adb shell "run-as gg.neighbor.musedive sh -c 'cat > cache/muse-pairing.json'" < muse-pairing.json
+        adb shell am force-stop gg.neighbor.musedive
+        adb shell am start -n gg.neighbor.musedive/.MainActivity
+        ```
 3. Return to Home and tap **Prepare and wait**.
 
 ## Security Note

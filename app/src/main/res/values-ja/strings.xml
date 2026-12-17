@@ -37,9 +37,15 @@
     <string name="setup_step_notifications">フォアグラウンド通知を許可</string>
     <string name="setup_step_notifications_desc">他アプリへ切り替えても Muse 接続を維持するために使用します。</string>
     <string name="setup_step_muse">Muse とペアリング</string>
-    <string name="setup_step_muse_desc">muse-pair や Muse Gadget SDK で作成した muse-pairing.json を読み込みます。</string>
+    <string name="setup_step_muse_desc">SDK トークン（mgst_…）を使ってこの Android 単体で BLE ペアリングするか、muse-pairing.json を読み込みます。</string>
 
     <string name="muse_link_title">Muse 連携</string>
+    <string name="muse_link_ble_title">ble ペアリング（端末単体）</string>
+    <string name="muse_link_ble_desc">gadgets.muse.ai/settings/sdk-tokens で発行した SDK トークンを入力して開始し、Muse アプリの「Settings → Devices → Developer mode → Allow community devices → ＋」からこの Android 端末を選択してください。</string>
+    <string name="muse_link_token_hint">mgst_…</string>
+    <string name="action_start_ble_pairing">BLE ペアリングを開始</string>
+    <string name="action_stop_ble_pairing">BLE ペアリングを停止</string>
+    <string name="muse_link_ble_perm_denied">BLE ペアリングには Bluetooth 権限が必要です。</string>
     <string name="muse_link_hint">muse-pairing.json の内容を貼り付けてください（node_id, access_token, refresh_token…）</string>
     <string name="muse_link_node">ノード ID: %1$s</string>
     <string name="muse_link_error_format">ペアリング JSON の形式が正しくありません。</string>

@@ -2,6 +2,8 @@ package gg.neighbor.musedive.session
 
 import android.content.Context
 import gg.neighbor.musedive.controller.PhoneController
+import gg.neighbor.musedive.device.BlePairingState
+import gg.neighbor.musedive.device.MuseBlePairer
 import gg.neighbor.musedive.device.MuseBridge
 import gg.neighbor.musedive.device.MuseBridgeState
 import gg.neighbor.musedive.service.MuseDiveAccessibilityService
@@ -26,12 +28,14 @@ data class PilotSessionState(
 
 class PilotSession(private val context: Context) {
     val muse = MuseBridge(context)
+    val blePairer = MuseBlePairer(context, muse)
     val accessibility: StateFlow<MuseDiveAccessibilityService?> = MuseDiveAccessibilityService.instance
 
     private val _state = MutableStateFlow(PilotSessionState())
     val state: StateFlow<PilotSessionState> = _state.asStateFlow()
 
     val museState: StateFlow<MuseBridgeState> = muse.state
+    val blePairingState: StateFlow<BlePairingState> = blePairer.state
 
     val controller = PhoneController(
         museBridge = muse,
