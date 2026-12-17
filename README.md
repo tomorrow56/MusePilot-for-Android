@@ -6,6 +6,8 @@ Android port of [MuseDive for iPhone](https://github.com/notef-neighbor/musedive
 
 Connects your Android phone directly to your Muse agent over the Muse Gadget Noise XX WebSocket protocol. Unlike the iPhone version, **no ESP32 board or external Bluetooth HID hardware is required** — Android's native `AccessibilityService` handles UI tree reading, screenshots (Android 11+), taps, swipes, Japanese/English/emoji text input, and app launching directly on-device.
 
+> **Verified on real hardware (Pixel 8a / Android 16):** on-device BLE Community Pairing v5, direct Noise XX connection to Muse production VM, and remote screen control.
+
 ## Features
 
 - **Muse Gadget Noise XX Protocol (`MuseBridge` / `MuseNoise`)**:
@@ -30,21 +32,28 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Setup on Android
 
-1. Install the APK (`adb install app/build/outputs/apk/debug/app-debug.apk`).
+1. **Install the APK**:
+   - Download `app-debug.apk` directly on Android from [GitHub Releases (`latest-debug`)](https://github.com/tomorrow56/musedive-android/releases/tag/latest-debug) and open it to install, **or**
+   - Install from a PC via `adb install app/build/outputs/apk/debug/app-debug.apk`.
 2. Open **MuseDive → Setup**:
-   - **01**: Enable **MuseDive Controller** in Android Accessibility Settings.
-   - **02**: Allow notifications (Android 13+) for the foreground service.
-   - **03**: Open **Muse Link** and pair directly on-device via BLE:
-     1. Issue an SDK token (`mgst_...`) at [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens).
-     2. Paste the token into **BLE pairing (on-device)** and tap **Start BLE pairing** (grant Bluetooth permissions when prompted).
-     3. In the Muse app, go to **Settings → Devices → Developer mode → Allow community devices → `+`** and select your Android device. Credentials are verified against `/fetch_vms` and saved directly into `EncryptedSharedPreferences`.
+   - **01 (Accessibility Service)**: Enable **MuseDive Controller** in Android Accessibility Settings.
+     - **Android 13–16 Restricted Settings note (when installed from Chrome / outside Google Play)**:
+       1. First tap **Settings → Accessibility → MuseDive Controller** once so Android shows the *"Restricted setting / App was denied access"* dialog.
+       2. Then open **Settings → Apps → All apps → MuseDive** (App Info) and enable **Allow restricted settings** (at the bottom of App Info on Android 15/16, or under the top-right `⋮` menu on Android 13/14).
+       3. Return to **Settings → Accessibility → MuseDive Controller** and turn it on.
+       4. *(Alternative via PC)* `adb shell appops set gg.neighbor.musedive ACCESS_RESTRICTED_SETTINGS allow` (or installing via `adb install` avoids Restricted Settings altogether).
+   - **02 (Notifications)**: Allow notifications (Android 13+) for the foreground service.
+   - **03 (Muse Link)**: Pair directly via BLE:
+     1. Issue an SDK token (`mgst_...`) at [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens). *(Tokens are shown only once at creation; save it in a note or password manager, or issue a new one if lost.)*
+     2. Paste the token into **BLE pairing (on-device)** and tap **Start BLE pairing** (grant Bluetooth permissions when prompted). Confirm the status shows `Advertising as MuseGadgetXXXXXX`.
+     3. Because a phone's Bluetooth chip cannot scan its own BLE advertisement, open the **Muse app on a second device** (another phone/tablet), go to **Settings → Devices → Developer mode → Allow community devices → `+`**, and select `MuseGadgetXXXXXX`. Credentials are verified against `/fetch_vms` and saved directly to `EncryptedSharedPreferences` on the Android device (the second device is only needed for this one-time pairing).
      4. *(Optional alternative)* You can still paste an existing `muse-pairing.json` or stage it via `adb` for debug builds:
         ```sh
         adb shell "run-as gg.neighbor.musedive sh -c 'cat > cache/muse-pairing.json'" < muse-pairing.json
         adb shell am force-stop gg.neighbor.musedive
         adb shell am start -n gg.neighbor.musedive/.MainActivity
         ```
-3. Return to Home and tap **Prepare and wait**.
+3. Return to Home and tap **Prepare and wait**. Once it shows **Waiting for instructions**, ask Muse (from the same Android phone or any other device) to control your phone.
 
 ## Security Note
 
