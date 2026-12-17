@@ -93,11 +93,14 @@ class MuseBlePairer(
     private val txUuid = UUID.fromString(MuseConstants.TX_UUID)
     private val cccdUuid = UUID.fromString(MuseConstants.CCCD_UUID)
 
+    private var btAdapter: BluetoothAdapter? = null
+    private var originalAdapterName: String? = null
     private var gattServer: BluetoothGattServer? = null
     private var advertiser: BluetoothLeAdvertiser? = null
     private var txChar: BluetoothGattCharacteristic? = null
     private var session: MusePairingSession? = null
     private var sdkToken: String = ""
+    private var pendingAdvStart: (() -> Unit)? = null
 
     private var subscribedDevice: BluetoothDevice? = null
     private var currentMtu: Int = 23
@@ -154,9 +157,17 @@ class MuseBlePairer(
         val mac = "02:ad:70:${hex6.substring(0, 2)}:${hex6.substring(2, 4)}:${hex6.substring(4, 6)}"
         val nodeId = "gadget-$hex6"
         val deviceId = "hatch-link:$mac"
-        val btName = runCatching { adapter.name }.getOrNull().orEmpty().ifEmpty { "Android ($nodeId)" }
+        val targetBleName = "MuseGadget${hex6.uppercase()}"
+
+        val prevName = runCatching { adapter.name }.getOrNull()
+        val renamed = runCatching { adapter.setName(targetBleName) }.getOrDefault(false)
+        val advertisedName = if (renamed) targetBleName else prevName.orEmpty().ifEmpty { targetBleName }
 
         synchronized(lock) {
+            btAdapter = adapter
+            if (renamed && !prevName.isNullOrEmpty() && !prevName.startsWith("MuseGadget")) {
+                originalAdapterName = prevName
+            }
             sdkToken = token
             session = MusePairingSession(
                 nodeId = nodeId,
@@ -199,17 +210,6 @@ class MuseBlePairer(
         service.addCharacteristic(rx)
         service.addCharacteristic(tx)
 
-        synchronized(lock) {
-            gattServer = server
-            advertiser = leAdvertiser
-            txChar = tx
-        }
-
-        if (!server.addService(service)) {
-            stop()
-            return "Failed to register Muse BLE GATT service"
-        }
-
         val settings = AdvertiseSettings.Builder()
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setConnectable(true)
@@ -218,7 +218,7 @@ class MuseBlePairer(
             .build()
 
         // Primary advertisement carries the 128-bit Muse Link Setup Service UUID;
-        // scan response carries the device name so it fits inside the 31-byte legacy BLE limit.
+        // scan response carries the MuseGadgetXXXXXX device name so both fit in 31 bytes.
         val advData = AdvertiseData.Builder()
             .setIncludeDeviceName(false)
             .setIncludeTxPowerLevel(false)
@@ -229,14 +229,49 @@ class MuseBlePairer(
             .setIncludeDeviceName(true)
             .build()
 
+        synchronized(lock) {
+            gattServer = server
+            advertiser = leAdvertiser
+            txChar = tx
+            pendingAdvStart = {
+                scope.launch {
+                    if (renamed) delay(300)
+                    val activeAdv = synchronized(lock) { advertiser } ?: return@launch
+                    val actualName = runCatching { adapter.name }.getOrNull().orEmpty().ifEmpty { advertisedName }
+                    _state.update {
+                        it.copy(
+                            phase = BlePairingPhase.ADVERTISING,
+                            status = "Advertising as $actualName ($nodeId)",
+                            deviceName = actualName,
+                            nodeId = nodeId,
+                        )
+                    }
+                    runCatching {
+                        activeAdv.startAdvertising(settings, advData, scanResp, advertiseCallback)
+                    }.onFailure { err ->
+                        _state.update {
+                            it.copy(
+                                phase = BlePairingPhase.ERROR,
+                                status = "BLE advertising failed: ${err.message}",
+                            )
+                        }
+                        stop()
+                    }
+                }
+            }
+        }
+
         _state.value = BlePairingState(
             phase = BlePairingPhase.ADVERTISING,
-            status = "Advertising as $btName ($nodeId)",
-            deviceName = btName,
+            status = "Starting BLE service as $advertisedName ($nodeId)…",
+            deviceName = advertisedName,
             nodeId = nodeId,
         )
 
-        leAdvertiser.startAdvertising(settings, advData, scanResp, advertiseCallback)
+        if (!server.addService(service)) {
+            stop()
+            return "Failed to register Muse BLE GATT service"
+        }
         return null
     }
 
@@ -244,12 +279,19 @@ class MuseBlePairer(
     fun stop() {
         val adv: BluetoothLeAdvertiser?
         val srv: BluetoothGattServer?
+        val adapterToRestore: BluetoothAdapter?
+        val origName: String?
         synchronized(lock) {
             adv = advertiser
             srv = gattServer
+            adapterToRestore = btAdapter
+            origName = originalAdapterName
             advertiser = null
             gattServer = null
             txChar = null
+            btAdapter = null
+            originalAdapterName = null
+            pendingAdvStart = null
             subscribedDevice = null
             txQueue.clear()
             txInFlight = false
@@ -261,6 +303,9 @@ class MuseBlePairer(
         runCatching { adv?.stopAdvertising(advertiseCallback) }
         runCatching { srv?.clearServices() }
         runCatching { srv?.close() }
+        if (!origName.isNullOrEmpty()) {
+            runCatching { adapterToRestore?.setName(origName) }
+        }
         if (_state.value.phase != BlePairingPhase.PAIRED) {
             _state.value = BlePairingState(phase = BlePairingPhase.IDLE)
         }
@@ -284,6 +329,25 @@ class MuseBlePairer(
 
     @SuppressLint("MissingPermission")
     private val gattCallback = object : BluetoothGattServerCallback() {
+        override fun onServiceAdded(status: Int, service: BluetoothGattService?) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                _state.update {
+                    it.copy(
+                        phase = BlePairingPhase.ERROR,
+                        status = "Failed to add Muse GATT service (status $status)",
+                    )
+                }
+                stop()
+                return
+            }
+            val startFn = synchronized(lock) {
+                val fn = pendingAdvStart
+                pendingAdvStart = null
+                fn
+            }
+            startFn?.invoke()
+        }
+
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 synchronized(lock) {
