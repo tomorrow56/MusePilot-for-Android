@@ -1,5 +1,7 @@
 # MuseDive for Android
 
+[日本語](README.ja.md)
+
 Android port of [MuseDive for iPhone](https://github.com/notef-neighbor/musedive-iphone).
 
 Connects your Android phone directly to your Muse agent over the Muse Gadget Noise XX WebSocket protocol. Unlike the iPhone version, **no ESP32 board or external Bluetooth HID hardware is required** — Android's native `AccessibilityService` handles UI tree reading, screenshots (Android 11+), taps, swipes, Japanese/English/emoji text input, and app launching directly on-device.
@@ -32,7 +34,13 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 2. Open **MuseDive → Setup**:
    - **01**: Enable **MuseDive Controller** in Android Accessibility Settings.
    - **02**: Allow notifications (Android 13+) for the foreground service.
-   - **03**: Paste your `muse-pairing.json` in **Muse Link** (or stage it via `adb push` to the app cache directory).
+   - **03**: Paste your `muse-pairing.json` in **Muse Link** (or stage it via `adb` for debug builds):
+     ```sh
+     adb shell "run-as gg.neighbor.musedive sh -c 'cat > cache/muse-pairing.json'" < muse-pairing.json
+     adb shell am force-stop gg.neighbor.musedive
+     adb shell am start -n gg.neighbor.musedive/.MainActivity
+     ```
+     On next launch, MuseDive imports the file into `EncryptedSharedPreferences` and immediately deletes the plaintext cache file.
 3. Return to Home and tap **Prepare and wait**.
 
 ## Security Note
