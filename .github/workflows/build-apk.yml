@@ -24,6 +24,17 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Decode debug keystore
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            echo "$DEBUG_KEYSTORE_B64" | base64 -d > app/debug.keystore
+            echo "Using debug keystore from secrets"
+          else
+            echo "Warning: DEBUG_KEYSTORE_B64 secret not set, using default Gradle debug keystore"
+          fi
+
       - name: Run unit tests and build debug APK
         run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
