@@ -41,8 +41,12 @@ class MuseDiveAccessibilityService : AccessibilityService() {
     @Volatile
     private var lastEventTimeMs: Long = 0L
 
+    var overlay: MuseOverlayController? = null
+        private set
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        overlay = MuseOverlayController(this)
         _instance.value = this
     }
 
@@ -55,6 +59,8 @@ class MuseDiveAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        overlay?.hide()
+        overlay = null
         if (_instance.value === this) {
             _instance.value = null
         }
@@ -62,6 +68,8 @@ class MuseDiveAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        overlay?.hide()
+        overlay = null
         if (_instance.value === this) {
             _instance.value = null
         }
@@ -159,6 +167,9 @@ class MuseDiveAccessibilityService : AccessibilityService() {
         val py = (yDp * dims.density).toFloat().coerceIn(1f, (dims.heightPx - 1).toFloat())
         val duration = longPressMs?.coerceIn(100L, 2_000L) ?: 60L
 
+        overlay?.animateTap(px, py)
+        delay(120L)
+
         val firstOk = dispatchSingleStroke(px, py, px, py, duration)
         if (!firstOk) return false
         if (doubleTap && longPressMs == null) {
@@ -180,7 +191,9 @@ class MuseDiveAccessibilityService : AccessibilityService() {
         val y1 = (fromYDp * dims.density).toFloat().coerceIn(1f, (dims.heightPx - 1).toFloat())
         val x2 = (toXDp * dims.density).toFloat().coerceIn(1f, (dims.widthPx - 1).toFloat())
         val y2 = (toYDp * dims.density).toFloat().coerceIn(1f, (dims.heightPx - 1).toFloat())
-        return dispatchSingleStroke(x1, y1, x2, y2, durationMs.coerceIn(100L, 2_000L))
+        val dur = durationMs.coerceIn(100L, 2_000L)
+        overlay?.animateSwipe(x1, y1, x2, y2, dur)
+        return dispatchSingleStroke(x1, y1, x2, y2, dur)
     }
 
     private suspend fun dispatchSingleStroke(
@@ -380,47 +393,53 @@ class MuseDiveAccessibilityService : AccessibilityService() {
     suspend fun captureScreenshotJpeg(quality: Float = 0.65f): ByteArray? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val q = (quality.coerceIn(0.3f, 0.85f) * 100f).roundToInt()
-        val deferred = CompletableDeferred<ByteArray?>()
-        withContext(Dispatchers.Main) {
-            try {
-                takeScreenshot(
-                    Display.DEFAULT_DISPLAY,
-                    mainExecutor,
-                    object : TakeScreenshotCallback {
-                        override fun onSuccess(screenshot: ScreenshotResult) {
-                            try {
-                                val hwBitmap = Bitmap.wrapHardwareBuffer(
-                                    screenshot.hardwareBuffer,
-                                    screenshot.colorSpace,
-                                )
-                                screenshot.hardwareBuffer.close()
-                                if (hwBitmap == null) {
+        overlay?.setHiddenForScreenshot(true)
+        delay(45L)
+        return try {
+            val deferred = CompletableDeferred<ByteArray?>()
+            withContext(Dispatchers.Main) {
+                try {
+                    takeScreenshot(
+                        Display.DEFAULT_DISPLAY,
+                        mainExecutor,
+                        object : TakeScreenshotCallback {
+                            override fun onSuccess(screenshot: ScreenshotResult) {
+                                try {
+                                    val hwBitmap = Bitmap.wrapHardwareBuffer(
+                                        screenshot.hardwareBuffer,
+                                        screenshot.colorSpace,
+                                    )
+                                    screenshot.hardwareBuffer.close()
+                                    if (hwBitmap == null) {
+                                        deferred.complete(null)
+                                        return
+                                    }
+                                    val swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
+                                    hwBitmap.recycle()
+                                    val scaled = scaleBitmapForTransport(swBitmap, maxEdge = 1080)
+                                    if (scaled !== swBitmap) swBitmap.recycle()
+                                    val out = ByteArrayOutputStream()
+                                    scaled.compress(Bitmap.CompressFormat.JPEG, q, out)
+                                    scaled.recycle()
+                                    deferred.complete(out.toByteArray())
+                                } catch (_: Exception) {
                                     deferred.complete(null)
-                                    return
                                 }
-                                val swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false)
-                                hwBitmap.recycle()
-                                val scaled = scaleBitmapForTransport(swBitmap, maxEdge = 1080)
-                                if (scaled !== swBitmap) swBitmap.recycle()
-                                val out = ByteArrayOutputStream()
-                                scaled.compress(Bitmap.CompressFormat.JPEG, q, out)
-                                scaled.recycle()
-                                deferred.complete(out.toByteArray())
-                            } catch (_: Exception) {
+                            }
+
+                            override fun onFailure(errorCode: Int) {
                                 deferred.complete(null)
                             }
-                        }
-
-                        override fun onFailure(errorCode: Int) {
-                            deferred.complete(null)
-                        }
-                    },
-                )
-            } catch (_: Exception) {
-                deferred.complete(null)
+                        },
+                    )
+                } catch (_: Exception) {
+                    deferred.complete(null)
+                }
             }
+            withTimeoutOrNull(8_000L) { deferred.await() }
+        } finally {
+            overlay?.setHiddenForScreenshot(false)
         }
-        return withTimeoutOrNull(8_000L) { deferred.await() }
     }
 
     private fun scaleBitmapForTransport(src: Bitmap, maxEdge: Int): Bitmap {

@@ -38,6 +38,17 @@
     <string name="setup_step_notifications_desc">他アプリへ切り替えても Muse 接続を維持するために使用します。</string>
     <string name="setup_step_muse">Muse とペアリング</string>
     <string name="setup_step_muse_desc">SDK トークン（mgst_…）を使ってこの Android 単体で BLE ペアリングするか、muse-pairing.json を読み込みます。</string>
+    <string name="setup_step_mic">マイクを許可（音声指示用）</string>
+    <string name="setup_step_mic_desc">他のアプリ上からフローティングの Muse ボタンをタップして話しかけ、音声で操作・読み上げさせるために使用します。</string>
+    <string name="action_request_mic">マイクを許可する</string>
+
+    <string name="action_talk_muse">Muse に話しかける</string>
+    <string name="action_talk_send">話し終わり（送信）</string>
+    <string name="action_talk_cancel">キャンセル</string>
+    <string name="talk_listening">話してください…</string>
+    <string name="talk_sending">送信中…</string>
+    <string name="talk_thinking">考えています…</string>
+    <string name="talk_speaking">Muse の返答</string>
 
     <string name="muse_link_title">Muse 連携</string>
     <string name="muse_link_ble_title">ble ペアリング（端末単体）</string>

@@ -38,6 +38,17 @@
     <string name="setup_step_notifications_desc">Keeps the Muse connection alive while you switch to other apps.</string>
     <string name="setup_step_muse">Pair with Muse</string>
     <string name="setup_step_muse_desc">Pair directly via BLE with your Muse SDK token (mgst_…), or import muse-pairing.json.</string>
+    <string name="setup_step_mic">Allow Microphone (Voice Control)</string>
+    <string name="setup_step_mic_desc">Tap the floating Muse button from any app to speak instructions and hear Muse reply aloud.</string>
+    <string name="action_request_mic">Allow Microphone</string>
+
+    <string name="action_talk_muse">Talk to Muse</string>
+    <string name="action_talk_send">Finish speaking</string>
+    <string name="action_talk_cancel">Cancel</string>
+    <string name="talk_listening">Listening…</string>
+    <string name="talk_sending">Sending…</string>
+    <string name="talk_thinking">Thinking…</string>
+    <string name="talk_speaking">Muse replied</string>
 
     <string name="muse_link_title">Muse Link</string>
     <string name="muse_link_ble_title">ble pairing (on-device)</string>

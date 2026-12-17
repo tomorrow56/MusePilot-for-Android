@@ -66,6 +66,19 @@ fun SetupScreen(
         notificationsGranted = granted
     }
 
+    var micGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val micLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        micGranted = granted
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -135,6 +148,17 @@ fun SetupScreen(
                 done = museState.paired,
                 actionLabel = stringResource(R.string.action_muse_link),
                 onAction = onOpenMuseLink,
+            )
+
+            SetupStepCard(
+                number = "04",
+                title = stringResource(R.string.setup_step_mic),
+                description = stringResource(R.string.setup_step_mic_desc),
+                done = micGranted,
+                actionLabel = stringResource(R.string.action_request_mic),
+                onAction = {
+                    micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                },
             )
         }
     }

@@ -1,7 +1,12 @@
 package gg.neighbor.musedive.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,11 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import gg.neighbor.musedive.R
+import gg.neighbor.musedive.device.TalkPhase
 import gg.neighbor.musedive.session.PilotSession
 import gg.neighbor.musedive.session.SessionPhase
 import gg.neighbor.musedive.ui.components.MuseFaceCanvas
@@ -47,17 +55,51 @@ fun HomeScreen(
     onOpenDetails: () -> Unit,
 ) {
     val c = LocalInstrumentColors.current
+    val context = LocalContext.current
     val sessionState by session.state.collectAsState()
     val museState by session.museState.collectAsState()
+    val talkState by session.talkState.collectAsState()
     val accessibilitySvc by session.accessibility.collectAsState()
 
     val accessibilityReady = accessibilitySvc != null
     val active = sessionState.phase != SessionPhase.IDLE
 
-    val phaseLabel = when (sessionState.phase) {
-        SessionPhase.IDLE -> stringResource(R.string.status_idle)
-        SessionPhase.WAITING -> stringResource(R.string.status_waiting)
-        SessionPhase.RUNNING -> stringResource(R.string.status_running)
+    val micLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            session.toggleTalk()
+        }
+    }
+
+    fun onTalkPressed() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        } else {
+            session.toggleTalk()
+        }
+    }
+
+    val phaseLabel = when {
+        talkState.phase == TalkPhase.LISTENING -> stringResource(R.string.talk_listening)
+        talkState.phase == TalkPhase.SENDING -> stringResource(R.string.talk_sending)
+        talkState.phase == TalkPhase.THINKING -> stringResource(R.string.talk_thinking)
+        talkState.phase == TalkPhase.SPEAKING -> stringResource(R.string.talk_speaking)
+        sessionState.phase == SessionPhase.IDLE -> stringResource(R.string.status_idle)
+        sessionState.phase == SessionPhase.WAITING -> stringResource(R.string.status_waiting)
+        else -> stringResource(R.string.status_running)
+    }
+
+    val displayNote = when {
+        talkState.phase == TalkPhase.SPEAKING && talkState.reply.isNotEmpty() -> talkState.reply
+        talkState.phase == TalkPhase.ERROR && talkState.status.isNotEmpty() -> talkState.status
+        talkState.heard.isNotEmpty() && talkState.phase != TalkPhase.IDLE -> talkState.heard
+        sessionState.note.isNotEmpty() -> sessionState.note
+        else -> museState.status
     }
 
     Column(
@@ -93,7 +135,7 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Black display module
+            // Black display module (tap face to talk)
             val displayShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
@@ -101,6 +143,7 @@ fun HomeScreen(
                     .clip(displayShape)
                     .background(c.night)
                     .border(1.dp, c.hairline.copy(alpha = 0.35f), displayShape)
+                    .clickable(enabled = accessibilityReady && museState.paired) { onTalkPressed() }
                     .padding(20.dp),
             ) {
                 Column(
@@ -114,9 +157,13 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         StatusLed(
-                            lit = active,
+                            lit = active || talkState.phase != TalkPhase.IDLE,
                             color = when {
-                                sessionState.phase == SessionPhase.RUNNING -> c.hero
+                                talkState.phase == TalkPhase.LISTENING -> Color(0xFF00D4FF)
+                                talkState.phase == TalkPhase.SPEAKING -> Color(0xFFA855F7)
+                                talkState.phase == TalkPhase.ERROR -> c.stop
+                                sessionState.phase == SessionPhase.RUNNING ||
+                                    talkState.phase == TalkPhase.THINKING -> c.hero
                                 museState.connected -> c.listen
                                 active -> Color(0xFFFFC107)
                                 else -> c.socket
@@ -143,9 +190,9 @@ fun HomeScreen(
                     )
 
                     Text(
-                        text = sessionState.note.ifEmpty { museState.status },
+                        text = displayNote,
                         fontSize = 13.sp,
-                        color = if (sessionState.noteIsProblem) c.stop else Color(0xFFB8B8B5),
+                        color = if (sessionState.noteIsProblem || talkState.phase == TalkPhase.ERROR) c.stop else Color(0xFFB8B8B5),
                     )
                 }
             }
@@ -184,13 +231,28 @@ fun HomeScreen(
             }
         }
 
+        // Voice talk button when active & paired
+        if (active && museState.paired) {
+            InstrumentKey(
+                text = when (talkState.phase) {
+                    TalkPhase.LISTENING -> stringResource(R.string.action_talk_send)
+                    TalkPhase.SENDING, TalkPhase.THINKING, TalkPhase.SPEAKING ->
+                        stringResource(R.string.action_talk_cancel)
+                    else -> stringResource(R.string.action_talk_muse)
+                },
+                onClick = { onTalkPressed() },
+                fill = if (talkState.phase == TalkPhase.LISTENING) Color(0xFF0099CC) else c.hero,
+                primaryHeight = true,
+            )
+        }
+
         // Primary Prepare / Stop key pinned outside scroll
         if (active) {
             InstrumentKey(
                 text = stringResource(R.string.action_stop),
                 onClick = { session.stop() },
                 fill = c.stop,
-                primaryHeight = true,
+                primaryHeight = false,
             )
         } else {
             InstrumentKey(

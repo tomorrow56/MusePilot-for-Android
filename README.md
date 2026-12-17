@@ -16,6 +16,9 @@ Connects your Android phone directly to your Muse agent over the Muse Gadget Noi
   - Encrypted credential storage via `EncryptedSharedPreferences` + optional `cacheDir/muse-pairing.json` staging
 - **Full MuseDive Command Set**:
   - `phone.screen`, `camera.capture`, `phone.tap`, `phone.type`, `phone.key`, `phone.swipe`, `phone.open`, `phone.home`, `phone.back`, `phone.run` (`ADVPILOT 1`), `device.health`, `device.guide`
+- **Voice Talk, Floating Overlay & Animated Pointer**:
+  - Draggable floating Muse button (`TYPE_ACCESSIBILITY_OVERLAY`, no extra overlay permission required) — tap from any app to speak to Muse (`/chat/stream` + `/chat/subscribe`), hear spoken replies via `TextToSpeech`, and see a top voice-waveform / status banner
+  - Animated orange Muse pointer & tap ripple that glides to tap/swipe targets (automatically hidden during screenshots)
 - **Instrument-Style Jetpack Compose UI**:
   - Light & Dark themes matching `musedive-iphone/docs/DESIGN.md`
   - English & Japanese localization (`values` / `values-ja`)
@@ -53,7 +56,8 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
         adb shell am force-stop gg.neighbor.musedive
         adb shell am start -n gg.neighbor.musedive/.MainActivity
         ```
-3. Return to Home and tap **Prepare and wait**. Once it shows **Waiting for instructions**, ask Muse (from the same Android phone or any other device) to control your phone.
+   - **04 (Microphone)**: Allow `RECORD_AUDIO` so you can tap the floating Muse button (or the face on Home) to give voice instructions directly from any app.
+3. Return to Home and tap **Prepare and wait**. Once it shows **Waiting for instructions**, tap the floating Muse button on any screen (or ask Muse from the Muse app) to speak instructions — Muse will show its status banner, glide the orange Muse pointer to operate apps, and speak its reply aloud.
 
 ## Security Note
 
