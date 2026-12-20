@@ -782,7 +782,13 @@ class ActiveNoiseSession(
                 }
             }
             for (line in lines) {
-                val row = MuseChatRow.parse(line) ?: continue
+                val row = MuseChatRow.parse(line)
+                if (row == null) {
+                    if (line.isNotBlank()) {
+                        android.util.Log.d("MuseVoice", "unparsed row: ${line.take(160)}")
+                    }
+                    continue
+                }
                 var replyText: String? = null
                 var newHeard: String? = null
                 synchronized(turnLock) {
@@ -795,6 +801,11 @@ class ActiveNoiseSession(
                         newHeard = turn.heard
                     }
                 }
+                android.util.Log.d(
+                    "MuseVoice",
+                    "event=${row.event} mid=${row.messageId.take(8)} replyTo=${row.replyTo.take(8)} " +
+                        "ready=${row.ready} textLen=${row.text.length} accepted=${replyText != null}",
+                )
                 if (replyText != null) onReply(replyText!!)
                 if (newHeard != null) onHeard(newHeard!!)
             }

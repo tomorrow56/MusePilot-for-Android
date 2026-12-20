@@ -161,9 +161,6 @@ class MuseChatTurn {
             return null
         }
 
-        fun ours(replyTo: String): Boolean =
-            replyTo.isEmpty() || replyTo == currentAck.noteId || replyTo == currentAck.parentId
-
         return when (row.event) {
             "message.user" -> {
                 if (row.messageId == currentAck.noteId || row.messageId == currentAck.parentId) {
@@ -184,8 +181,10 @@ class MuseChatTurn {
                 if (row.event == "message.assistant" && !row.ready) return null
                 val piece = pieces[row.messageId]
                 val text = row.text.ifEmpty { piece?.text.orEmpty() }
-                val replyTo = row.replyTo.ifEmpty { piece?.replyTo.orEmpty() }
-                if (text.isEmpty() || !ours(replyTo) || !spoken.add(row.messageId)) return null
+                // Once the note is acknowledged, accept assistant rows regardless of their parent:
+                // Muse's working replies may chain off its own intermediate messages rather than
+                // the note itself, and a strict parent filter silently drops the final answer.
+                if (text.isEmpty() || !spoken.add(row.messageId)) return null
                 pieces.remove(row.messageId)
                 _replies.add(text)
                 text
