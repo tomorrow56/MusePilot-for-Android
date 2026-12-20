@@ -201,8 +201,25 @@ class MuseBridge(private val context: Context) {
         if (sess == null || !_state.value.connected || nodeId.isEmpty()) {
             return MuseVoiceOutcome.Failed("Not connected to Muse")
         }
-        val body = MuseVoiceNote.body(nodeId, pcm16k)
-        return sess.voiceTurn(body, onHeard, onReply)
+        val sessionId = sideChatSessionId(nodeId)
+        val body = MuseVoiceNote.body(nodeId, pcm16k, sessionId)
+        return sess.voiceTurn(body, sessionId, onHeard, onReply)
+    }
+
+    /**
+     * The stable side chat for this gadget's voice turns, in UUID format, derived from the
+     * node id so the same pairing always lands in the same Muse thread (created by Muse on
+     * first use) instead of the main chat.
+     */
+    private fun sideChatSessionId(nodeId: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("musedive-side-chat:$nodeId".toByteArray(Charsets.UTF_8))
+        val bytes = digest.copyOf(16)
+        bytes[6] = (bytes[6].toInt() and 0x0F or 0x40).toByte()
+        bytes[8] = (bytes[8].toInt() and 0x3F or 0x80).toByte()
+        val hex = bytes.joinToString("") { "%02x".format(it) }
+        return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-" +
+            "${hex.substring(16, 20)}-${hex.substring(20, 32)}"
     }
 
     suspend fun uploadFile(
@@ -731,6 +748,7 @@ class ActiveNoiseSession(
 
     suspend fun voiceTurn(
         body: ByteArray,
+        sessionId: String,
         onHeard: (String) -> Unit,
         onReply: (String) -> Unit,
     ): MuseVoiceOutcome {
@@ -748,18 +766,10 @@ class ActiveNoiseSession(
         val subscribed = AtomicBoolean(true)
         val lastReplyMs = AtomicLong(0L)
         var heardShown = ""
-
-        val (subId, subFrames) = try {
-            t.encryptHttpRequest(
-                method = "POST",
-                path = "/chat/subscribe",
-                body = "{}".toByteArray(Charsets.UTF_8),
-                service = MuseServiceType.DAEMON,
-                headers = headers("application/x-ndjson"),
-            )
-        } catch (_: Exception) {
-            return MuseVoiceOutcome.Failed("Cannot start receiving the reply")
-        }
+        // While muted, rows are dropped without entering the turn: subscribing to a side
+        // chat replays its history first, and everything before this turn's note is old.
+        var muted = true
+        var statusDeferred = CompletableDeferred<Int>()
 
         fun consume(data: ByteArray) {
             if (data.isEmpty()) return
@@ -791,44 +801,101 @@ class ActiveNoiseSession(
                 }
                 var replyText: String? = null
                 var newHeard: String? = null
+                var dropped = false
                 synchronized(turnLock) {
-                    replyText = turn.accept(row)
-                    if (replyText != null) {
-                        lastReplyMs.set(System.currentTimeMillis())
-                    }
-                    if (turn.heard.isNotEmpty() && turn.heard != heardShown) {
-                        heardShown = turn.heard
-                        newHeard = turn.heard
+                    if (muted) {
+                        dropped = true
+                    } else {
+                        replyText = turn.accept(row)
+                        if (replyText != null) {
+                            lastReplyMs.set(System.currentTimeMillis())
+                        }
+                        if (turn.heard.isNotEmpty() && turn.heard != heardShown) {
+                            heardShown = turn.heard
+                            newHeard = turn.heard
+                        }
                     }
                 }
                 android.util.Log.d(
                     "MuseVoice",
                     "event=${row.event} mid=${row.messageId.take(8)} replyTo=${row.replyTo.take(8)} " +
-                        "ready=${row.ready} textLen=${row.text.length} accepted=${replyText != null}",
+                        "ready=${row.ready} textLen=${row.text.length} accepted=${replyText != null}" +
+                        if (dropped) " (replay)" else "",
                 )
                 if (replyText != null) onReply(replyText!!)
                 if (newHeard != null) onHeard(newHeard!!)
             }
         }
 
-        streamHandlers[subId] = { frame ->
-            when (val p = frame.payload) {
-                is MuseServiceFrame.Payload.Response -> {
-                    if (p.resp.status !in 200..299) subscribed.set(false)
-                    consume(p.resp.body)
-                    if (p.resp.endBody) subscribed.set(false)
+        suspend fun openSubscription(): Long? {
+            val subBody = JSONObject().put("session_id", sessionId).toString().toByteArray(Charsets.UTF_8)
+            val (subId, subFrames) = try {
+                t.encryptHttpRequest(
+                    method = "POST",
+                    path = "/chat/subscribe",
+                    body = subBody,
+                    service = MuseServiceType.DAEMON,
+                    headers = headers("application/x-ndjson"),
+                )
+            } catch (_: Exception) {
+                return null
+            }
+            statusDeferred = CompletableDeferred()
+            subscribed.set(true)
+            streamHandlers[subId] = { frame ->
+                when (val p = frame.payload) {
+                    is MuseServiceFrame.Payload.Response -> {
+                        if (!statusDeferred.isCompleted) statusDeferred.complete(p.resp.status)
+                        if (p.resp.status !in 200..299) subscribed.set(false)
+                        consume(p.resp.body)
+                        if (p.resp.endBody) subscribed.set(false)
+                    }
+                    is MuseServiceFrame.Payload.BodyChunk -> {
+                        consume(p.chunk.data)
+                        if (p.chunk.endBody) subscribed.set(false)
+                    }
+                    is MuseServiceFrame.Payload.Reset -> subscribed.set(false)
+                    else -> {}
                 }
-                is MuseServiceFrame.Payload.BodyChunk -> {
-                    consume(p.chunk.data)
-                    if (p.chunk.endBody) subscribed.set(false)
-                }
-                is MuseServiceFrame.Payload.Reset -> subscribed.set(false)
-                else -> {}
+            }
+            return try {
+                for (f in subFrames) sendBinary(f)
+                subId
+            } catch (_: Exception) {
+                streamHandlers.remove(subId)
+                null
             }
         }
 
+        suspend fun closeSubscription(subId: Long) {
+            streamHandlers.remove(subId)
+            runCatching {
+                val resetFrames = t.encryptReset(subId, reason = "subscription closed")
+                for (f in resetFrames) sendBinary(f)
+            }
+        }
+
+        var subId = openSubscription() ?: return MuseVoiceOutcome.Failed("Cannot start receiving the reply")
+        var active = true
         try {
-            for (f in subFrames) sendBinary(f)
+            val initialStatus = withTimeoutOrNull(4_000L) { statusDeferred.await() }
+            val fresh = initialStatus == 404
+            if (fresh) {
+                // Muse doesn't know this side chat yet; the voice note itself creates it,
+                // so the note goes first and the subscription reopens on it after the ack.
+                closeSubscription(subId)
+                active = false
+                synchronized(turnLock) { muted = false }
+            } else {
+                // Existing chat: the subscription replays its history. Rows of this turn
+                // cannot exist before the note is sent, so everything in this grace window
+                // is replayed history and stays muted.
+                val drainUntil = System.currentTimeMillis() + 1_200L
+                while (subscribed.get() && System.currentTimeMillis() < drainUntil) {
+                    delay(100L)
+                }
+                synchronized(turnLock) { muted = false }
+            }
 
             val (noteId, noteFrames) = try {
                 t.encryptHttpRequest(
@@ -857,6 +924,15 @@ class ActiveNoiseSession(
                 return MuseVoiceOutcome.Failed(
                     if (status == 0) "No answer from Muse" else "Muse did not accept it ($status)",
                 )
+            }
+
+            if (fresh) {
+                val reopened = openSubscription()
+                if (reopened == null) {
+                    return MuseVoiceOutcome.Failed("Cannot start receiving the reply")
+                }
+                subId = reopened
+                active = true
             }
 
             val earlyReplies: List<String>
@@ -889,10 +965,10 @@ class ActiveNoiseSession(
             val count = synchronized(turnLock) { turn.replies.size }
             return if (count == 0) MuseVoiceOutcome.NoReply else MuseVoiceOutcome.Replied(count)
         } finally {
-            streamHandlers.remove(subId)
-            runCatching {
-                val resetFrames = t.encryptReset(subId, reason = "turn over")
-                for (f in resetFrames) sendBinary(f)
+            if (active) {
+                closeSubscription(subId)
+            } else {
+                streamHandlers.remove(subId)
             }
         }
     }

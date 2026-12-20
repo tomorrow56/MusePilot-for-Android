@@ -27,6 +27,7 @@ iPhone 版と異なり **ESP32 基板や外付け Bluetooth HID は不要** で�
 - **音声指示・フローティングオーバーレイ・アニメーションポインタ**
   - 他アプリ上に表示されるドラッグ可能なフローティング Muse ボタン（`TYPE_ACCESSIBILITY_OVERLAY` 使用のため追加の重ねて表示権限は不要）をタップするだけで、どの画面からでも Muse へ音声指示（`/chat/stream` + `/chat/subscribe`）→ `TextToSpeech` で返答読み上げ
   - 画面上部の音声波形／ステータスバナー表示、および操作箇所へ滑らかに移動するオレンジ色の Muse ポインタ＋タップ波紋アニメーション（スクリーンショット取得時は自動非表示）
+  - 音声チャットは Muse のメインチャットではなく専用のサイドチャット（初回使用時に自動作成され、以降は同じスレッドに集約）に投稿される
 - **Instrument スタイルの Jetpack Compose UI**
   - `musedive-iphone/docs/DESIGN.md` 準拠のライト／ダークテーマ
   - 日本語／英語ローカライズ（`values-ja` / `values`）

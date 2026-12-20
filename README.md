@@ -19,6 +19,7 @@ Connects your Android phone directly to your Muse agent over the Muse Gadget Noi
 - **Voice Talk, Floating Overlay & Animated Pointer**:
   - Draggable floating Muse button (`TYPE_ACCESSIBILITY_OVERLAY`, no extra overlay permission required) — tap from any app to speak to Muse (`/chat/stream` + `/chat/subscribe`), hear spoken replies via `TextToSpeech`, and see a top voice-waveform / status banner
   - Animated orange Muse pointer & tap ripple that glides to tap/swipe targets (automatically hidden during screenshots)
+  - Voice chat is posted to a dedicated Muse side chat (created automatically on first use) instead of the main chat, keeping all MuseDive conversation in one thread
 - **Instrument-Style Jetpack Compose UI**:
   - Light & Dark themes matching `musedive-iphone/docs/DESIGN.md`
   - English & Japanese localization (`values` / `values-ja`)

@@ -37,7 +37,7 @@ object MuseVoiceNote {
         return buf.array()
     }
 
-    fun body(nodeId: String, pcm16k: ShortArray): ByteArray {
+    fun body(nodeId: String, pcm16k: ShortArray, sessionId: String = ""): ByteArray {
         val wavB64 = Base64.getEncoder().encodeToString(buildWav(pcm16k))
         val item = JSONObject()
             .put("type", "file")
@@ -50,6 +50,9 @@ object MuseVoiceNote {
             .put("output_modality", "text")
             .put("device", "mcu-wearable")
             .put("items", JSONArray().put(item))
+        if (sessionId.isNotEmpty()) {
+            obj.put("session_id", sessionId)
+        }
         return obj.toString().toByteArray(Charsets.UTF_8)
     }
 }

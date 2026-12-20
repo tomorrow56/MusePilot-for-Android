@@ -40,6 +40,16 @@ class MuseVoiceTest {
     }
 
     @Test
+    fun bodyIncludesSessionIdOnlyWhenGiven() {
+        val pcm = ShortArray(16) { 0 }
+        val plain = JSONObject(String(MuseVoiceNote.body("node-123", pcm), Charsets.UTF_8))
+        assertEquals(false, plain.has("session_id"))
+
+        val sided = JSONObject(String(MuseVoiceNote.body("node-123", pcm, "side-chat-id"), Charsets.UTF_8))
+        assertEquals("side-chat-id", sided.getString("session_id"))
+    }
+
+    @Test
     fun parsesAckAndStreamsRepliesWithEarlyBuffering() {
         val ack = MuseChatAck.parse("""{"result":{"message_id":"m-user-1","reply_to_message_id":"m-parent"}}""".toByteArray())
         assertNotNull(ack)
