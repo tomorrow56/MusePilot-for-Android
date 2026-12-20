@@ -42,9 +42,10 @@
     <string name="setup_step_mic_desc">Tap the floating Muse button from any app to speak instructions and hear Muse reply aloud.</string>
     <string name="action_request_mic">Allow Microphone</string>
 
-    <string name="action_talk_muse">Talk to Muse</string>
+    <string name="action_talk_muse">Start conversation with Muse</string>
     <string name="action_talk_send">Finish speaking</string>
     <string name="action_talk_cancel">Cancel</string>
+    <string name="action_talk_end">End conversation</string>
     <string name="talk_listening">Listening…</string>
     <string name="talk_sending">Sending…</string>
     <string name="talk_thinking">Thinking…</string>

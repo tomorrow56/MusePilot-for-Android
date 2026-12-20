@@ -235,9 +235,8 @@ fun HomeScreen(
         if (active && museState.paired) {
             InstrumentKey(
                 text = when (talkState.phase) {
-                    TalkPhase.LISTENING -> stringResource(R.string.action_talk_send)
-                    TalkPhase.SENDING, TalkPhase.THINKING, TalkPhase.SPEAKING ->
-                        stringResource(R.string.action_talk_cancel)
+                    TalkPhase.LISTENING, TalkPhase.SENDING, TalkPhase.THINKING, TalkPhase.SPEAKING ->
+                        stringResource(R.string.action_talk_end)
                     else -> stringResource(R.string.action_talk_muse)
                 },
                 onClick = { onTalkPressed() },

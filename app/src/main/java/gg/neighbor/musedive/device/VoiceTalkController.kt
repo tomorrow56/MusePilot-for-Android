@@ -66,6 +66,7 @@ class VoiceTalkController(
 
     private var turnJob: Job? = null
     private val stopRecordingNow = AtomicBoolean(false)
+    private val conversationActive = AtomicBoolean(false)
 
     @Volatile
     private var ttsReady = false
@@ -109,11 +110,8 @@ class VoiceTalkController(
 
     fun toggle(ensurePrepared: () -> Boolean) {
         when (_state.value.phase) {
-            TalkPhase.LISTENING -> {
-                // Early finish recording and send what we have
-                stopRecordingNow.set(true)
-            }
-            TalkPhase.SENDING, TalkPhase.THINKING, TalkPhase.SPEAKING -> {
+            TalkPhase.LISTENING, TalkPhase.SENDING, TalkPhase.THINKING, TalkPhase.SPEAKING -> {
+                // Tapping while active ends the continuous conversation
                 cancel()
             }
             TalkPhase.IDLE, TalkPhase.ERROR -> {
@@ -131,12 +129,13 @@ class VoiceTalkController(
                     )
                     return
                 }
-                startTurn()
+                startConversation()
             }
         }
     }
 
     fun cancel() {
+        conversationActive.set(false)
         stopRecordingNow.set(true)
         turnJob?.cancel()
         turnJob = null
@@ -145,87 +144,112 @@ class VoiceTalkController(
         _state.value = TalkState(phase = TalkPhase.IDLE)
     }
 
-    private fun startTurn() {
+    /**
+     * Continuous conversation mode: after Muse finishes speaking its reply,
+     * the microphone automatically starts listening again for the next instruction.
+     * Runs until [cancel] is called (tap the floating button or Stop in the app).
+     */
+    private fun startConversation() {
         turnJob?.cancel()
-        stopRecordingNow.set(false)
+        conversationActive.set(true)
         turnJob = scope.launch {
-            try {
-                // Wait briefly if Muse is still connecting
-                var waited = 0
-                while (isActive && !muse.state.value.connected && waited < 6000) {
-                    _state.value = TalkState(phase = TalkPhase.SENDING, status = "Connecting to Muse…")
-                    delay(200)
-                    waited += 200
-                }
-                if (!muse.state.value.connected) {
-                    showError("Not connected to Muse")
-                    return@launch
-                }
+            while (isActive && conversationActive.get()) {
+                val keepGoing = runOneTurn()
+                if (!keepGoing || !conversationActive.get()) break
+                // Brief pause so the tail of Muse's spoken reply is not picked up
+                delay(700L)
+            }
+            conversationActive.set(false)
+            if (_state.value.phase != TalkPhase.ERROR) {
+                _state.value = TalkState(phase = TalkPhase.IDLE)
+            }
+        }
+    }
 
-                playTone(ToneGenerator.TONE_PROP_BEEP)
-                _state.value = TalkState(phase = TalkPhase.LISTENING, status = "Listening…")
+    /**
+     * Runs one voice turn (listen -> send -> speak reply).
+     * Returns true when the conversation should continue, false to end it.
+     */
+    private suspend fun kotlinx.coroutines.CoroutineScope.runOneTurn(): Boolean {
+        stopRecordingNow.set(false)
+        try {
+            // Wait briefly if Muse is still connecting
+            var waited = 0
+            while (isActive && !muse.state.value.connected && waited < 6000) {
+                _state.value = TalkState(phase = TalkPhase.SENDING, status = "Connecting to Muse…")
+                delay(200)
+                waited += 200
+            }
+            if (!muse.state.value.connected) {
+                showError("Not connected to Muse")
+                return false
+            }
 
-                val pcm = recordVoiceNote()
-                if (!isActive) return@launch
-                if (pcm == null || pcm.size < MuseVoiceNote.SAMPLE_RATE / 4) {
-                    showError("Didn't hear anything")
-                    return@launch
-                }
+            playTone(ToneGenerator.TONE_PROP_BEEP)
+            _state.value = TalkState(phase = TalkPhase.LISTENING, status = "Listening…")
 
-                playTone(ToneGenerator.TONE_PROP_ACK)
-                _state.value = TalkState(phase = TalkPhase.SENDING, status = "Sending…")
+            val pcm = recordVoiceNote()
+            if (!isActive || !conversationActive.get()) return false
+            if (pcm == null) {
+                // No speech detected within the max window: keep listening silently
+                return true
+            }
+            if (pcm.size < MuseVoiceNote.SAMPLE_RATE / 4) {
+                return true
+            }
 
-                val replyQueue = ArrayDeque<String>()
-                var gotReply = false
-                val outcome = muse.voiceTurn(
-                    pcm16k = pcm,
-                    onHeard = { heard ->
-                        _state.update {
-                            it.copy(
-                                phase = if (it.phase == TalkPhase.SENDING) TalkPhase.THINKING else it.phase,
-                                status = "Thinking…",
-                                heard = heard,
-                            )
-                        }
-                    },
-                    onReply = { reply ->
-                        gotReply = true
-                        replyQueue.addLast(reply)
-                        _state.update {
-                            it.copy(
-                                phase = TalkPhase.SPEAKING,
-                                status = reply,
-                                reply = reply,
-                            )
-                        }
-                        speakReply(reply)
-                    },
-                )
+            playTone(ToneGenerator.TONE_PROP_ACK)
+            _state.value = TalkState(phase = TalkPhase.SENDING, status = "Sending…")
 
-                if (!isActive) return@launch
-                when (outcome) {
-                    is MuseVoiceOutcome.Replied -> {
-                        // Wait for TTS to finish speaking
-                        withTimeoutOrNull(15_000L) { activeSpeakDeferred?.await() }
-                        delay(3_500L)
-                        _state.value = TalkState(phase = TalkPhase.IDLE)
+            var gotReply = false
+            val outcome = muse.voiceTurn(
+                pcm16k = pcm,
+                onHeard = { heard ->
+                    _state.update {
+                        it.copy(
+                            phase = if (it.phase == TalkPhase.SENDING) TalkPhase.THINKING else it.phase,
+                            status = "Thinking…",
+                            heard = heard,
+                        )
                     }
-                    MuseVoiceOutcome.NoReply -> {
-                        if (!gotReply) {
-                            showError("No reply from Muse")
-                        } else {
-                            delay(2_500L)
-                            _state.value = TalkState(phase = TalkPhase.IDLE)
-                        }
+                },
+                onReply = { reply ->
+                    gotReply = true
+                    _state.update {
+                        it.copy(
+                            phase = TalkPhase.SPEAKING,
+                            status = reply,
+                            reply = reply,
+                        )
                     }
-                    is MuseVoiceOutcome.Failed -> {
-                        showError(outcome.reason)
+                    speakReply(reply)
+                },
+            )
+
+            if (!isActive || !conversationActive.get()) return false
+            return when (outcome) {
+                is MuseVoiceOutcome.Replied -> {
+                    // Wait for TTS to finish speaking, then loop back to listening
+                    withTimeoutOrNull(20_000L) { activeSpeakDeferred?.await() }
+                    true
+                }
+                MuseVoiceOutcome.NoReply -> {
+                    if (!gotReply) {
+                        _state.value = TalkState(phase = TalkPhase.THINKING, status = "No reply from Muse")
+                        delay(1_500L)
                     }
+                    true
                 }
-            } finally {
-                if (_state.value.phase == TalkPhase.LISTENING || _state.value.phase == TalkPhase.SENDING) {
-                    _state.value = TalkState(phase = TalkPhase.IDLE)
+                is MuseVoiceOutcome.Failed -> {
+                    showError(outcome.reason)
+                    false
                 }
+            }
+        } finally {
+            if (!conversationActive.get() &&
+                (_state.value.phase == TalkPhase.LISTENING || _state.value.phase == TalkPhase.SENDING)
+            ) {
+                _state.value = TalkState(phase = TalkPhase.IDLE)
             }
         }
     }

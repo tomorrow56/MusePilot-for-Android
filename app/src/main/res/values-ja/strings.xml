@@ -42,9 +42,10 @@
     <string name="setup_step_mic_desc">他のアプリ上からフローティングの Muse ボタンをタップして話しかけ、音声で操作・読み上げさせるために使用します。</string>
     <string name="action_request_mic">マイクを許可する</string>
 
-    <string name="action_talk_muse">Muse に話しかける</string>
+    <string name="action_talk_muse">Muse と連続会話を開始</string>
     <string name="action_talk_send">話し終わり（送信）</string>
     <string name="action_talk_cancel">キャンセル</string>
+    <string name="action_talk_end">会話を終了</string>
     <string name="talk_listening">話してください…</string>
     <string name="talk_sending">送信中…</string>
     <string name="talk_thinking">考えています…</string>
