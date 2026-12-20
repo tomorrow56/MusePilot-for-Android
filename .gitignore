@@ -1,9 +1,13 @@
 *.iml
+.gradle
 .gradle/
 /local.properties
 /.idea/
 .DS_Store
+._*
+/build
 /build/
+/app/build
 /app/build/
 /captures/
 .externalNativeBuild/
