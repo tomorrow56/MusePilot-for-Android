@@ -16,5 +16,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "musedive-android"
+rootProject.name = "musepilot-android"
 include(":app")

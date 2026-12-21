@@ -34,10 +34,10 @@ class PhoneController(
 
     private suspend fun perform(command: String, params: JSONObject): JSONObject {
         val svc = MuseDiveAccessibilityService.instance.value
-            ?: return fail("Android not ready: enable MuseDive Accessibility Service in Settings -> Accessibility.")
+            ?: return fail("Android not ready: enable MusePilot Accessibility Service in Settings -> Accessibility.")
 
         if (command != "phone.screen" && command != "camera.capture" && !isArmed()) {
-            return fail("Android not ready: open MuseDive and tap \"Prepare and wait\" (準備して待機する).")
+            return fail("Android not ready: open MusePilot and tap \"Prepare and wait\" (準備して待機する).")
         }
 
         return when (command) {
@@ -300,7 +300,7 @@ class PhoneController(
 
     suspend fun executeLocalPlan(planText: String): JSONObject {
         val svc = MuseDiveAccessibilityService.instance.value
-            ?: return fail("Enable MuseDive Accessibility Service first.")
+            ?: return fail("Enable MusePilot Accessibility Service first.")
         return runPlan(svc, JSONObject().put("plan", planText))
     }
 

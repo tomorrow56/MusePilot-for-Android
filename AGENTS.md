@@ -1,4 +1,4 @@
-# MuseDive for Android — agent notes
+# MusePilot for Android — agent notes
 
 ## Local environment (this machine)
 

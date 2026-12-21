@@ -93,7 +93,7 @@ class PilotSession(private val context: Context) {
             _state.update {
                 it.copy(
                     phase = SessionPhase.IDLE,
-                    note = "Enable MuseDive Accessibility Service in Setup first.",
+                    note = "Enable MusePilot Accessibility Service in Setup first.",
                     noteIsProblem = true,
                 )
             }

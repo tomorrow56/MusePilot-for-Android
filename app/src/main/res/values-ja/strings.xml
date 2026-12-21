@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MuseDive</string>
-    <string name="accessibility_service_label">MuseDive コントローラー</string>
+    <string name="app_name">MusePilot</string>
+    <string name="accessibility_service_label">MusePilot コントローラー</string>
     <string name="accessibility_service_description">ペアリング済みの Muse エージェントが画面の読み取り、スクリーンショット取得、タップ、スワイプ、文字入力を行えるようにします。</string>
 
     <string name="status_idle">待機前</string>
@@ -32,7 +32,7 @@
     <string name="action_back">戻る</string>
 
     <string name="setup_title">セットアップ</string>
-    <string name="setup_step_accessibility">MuseDive ユーザー補助サービスを有効化</string>
+    <string name="setup_step_accessibility">MusePilot ユーザー補助サービスを有効化</string>
     <string name="setup_step_accessibility_desc">外部ハードウェアなしで画面要素の読み取り、スクリーンショット取得（Android 11+）、タップ・スワイプ・文字入力を行うために必要です。</string>
     <string name="setup_step_notifications">フォアグラウンド通知を許可</string>
     <string name="setup_step_notifications_desc">他アプリへ切り替えても Muse 接続を維持するために使用します。</string>
@@ -70,8 +70,8 @@
     <string name="plan_editor_title">手順テスト</string>
     <string name="plan_editor_hint">ユーザー補助経由でローカル実行する ADVPILOT 1 手順を入力してください。</string>
 
-    <string name="fgs_channel_name">MuseDive 待機セッション</string>
-    <string name="fgs_notification_title">MuseDive が指示を待機中です</string>
-    <string name="fgs_notification_text">Muse に接続中。操作を止めるには MuseDive を開いて「停止」を押してください。</string>
+    <string name="fgs_channel_name">MusePilot 待機セッション</string>
+    <string name="fgs_notification_title">MusePilot が指示を待機中です</string>
+    <string name="fgs_notification_text">Muse に接続中。操作を止めるには MusePilot を開いて「停止」を押してください。</string>
     <string name="hint_setup_needed">待機する前にセットアップを完了してください。</string>
 </resources>

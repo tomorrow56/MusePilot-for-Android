@@ -1,4 +1,4 @@
-# MuseDive for Android
+# MusePilot for Android
 
 [English](README.md) · [必要なもの](#必要なもの) · [セットアップ](#android-でのセットアップ) · [ペアリング方法](#muse-とのペアリング方法) · [提供コマンド一覧](#提供コマンド一覧muse-ガジェットコマンド)
 
@@ -57,14 +57,14 @@ iPhone 版と異なり **ESP32 基板や外付け Bluetooth HID は不要** で�
 ## Android でのセットアップ
 
 1. **APK をインストールする**
-   - Android のブラウザ（Chrome 等）で [GitHub Releases (`latest-debug`)](https://github.com/tomorrow56/musedive-android/releases/tag/latest-debug) を開き、Assets の `app-debug.apk` をダウンロードしてインストールします。
+   - Android のブラウザ（Chrome 等）で [GitHub Releases (`latest-debug`)](https://github.com/tomorrow56/MusePilot-for-Android/releases/tag/latest-debug) を開き、Assets の `app-debug.apk` をダウンロードしてインストールします。
    - または PC から `adb install app/build/outputs/apk/debug/app-debug.apk` でインストールします。
-2. **MuseDive** を開き、**「セットアップ」** の 3 項目を順番に設定します：
-   - **01（ユーザー補助）**: Android の **設定 → ユーザー補助 → MuseDive コントローラー** をオンにする。
+2. **MusePilot** を開き、**「セットアップ」** の 3 項目を順番に設定します：
+   - **01（ユーザー補助）**: Android の **設定 → ユーザー補助 → MusePilot コントローラー** をオンにする。
      - **Android 13〜16 で「アプリはアクセスを拒否されました（制限付き設定）」と出た場合**（Chrome 等から直接インストールした APK で発生します）：
-       1. まず一度 **設定 → ユーザー補助 → MuseDive コントローラー** をタップして拒否ダイアログを表示させます（一度拒否されないと解除項目が現れない場合があります）。
-       2. その後、**設定 → アプリ → すべてのアプリ → MuseDive**（アプリ情報）を開き、**「制限付き設定を許可」** をオンにします（Android 15/16 ではアプリ情報画面の下部、Android 13/14 では右上「⋮」メニューにあります）。
-       3. もう一度 **設定 → ユーザー補助 → MuseDive コントローラー** を開くと、グレーアウトが解除されてオンにできます。
+       1. まず一度 **設定 → ユーザー補助 → MusePilot コントローラー** をタップして拒否ダイアログを表示させます（一度拒否されないと解除項目が現れない場合があります）。
+       2. その後、**設定 → アプリ → すべてのアプリ → MusePilot**（アプリ情報）を開き、**「制限付き設定を許可」** をオンにします（Android 15/16 ではアプリ情報画面の下部、Android 13/14 では右上「⋮」メニューにあります）。
+       3. もう一度 **設定 → ユーザー補助 → MusePilot コントローラー** を開くと、グレーアウトが解除されてオンにできます。
        4. *（PC がある場合の代替）* `adb shell appops set gg.neighbor.musedive ACCESS_RESTRICTED_SETTINGS allow` を実行するか、`adb install` でインストールすると制限付き設定は掛かりません。
    - **02（通知）**: Android 13 以上の場合、フォアグラウンドサービス用の通知を許可する。
    - **03（Muse とペアリング）**: 下の **BLE ペアリング** でペアリングする（既存の `muse-pairing.json` 読み込みにも対応）。
@@ -79,7 +79,7 @@ iPhone 版と異なり **ESP32 基板や外付け Bluetooth HID は不要** で�
 
 1. [gadgets.muse.ai/settings/sdk-tokens](https://gadgets.muse.ai/settings/sdk-tokens) で SDK トークン（`mgst_...`）を発行します。
    - ※ SDK トークンは発行直後に 1 回だけ表示され、後から Web 画面で再表示できません。メモやパスワードマネージャーに控えておくか、紛失した場合は新しく追加発行してください。
-2. MuseDive を入れた Android 端末で **セットアップ → Muse 連携** を開き、**「ble ペアリング（端末単体）」** の入力欄に `mgst_...` を貼り付けて **「BLE ペアリングを開始」** をタップします（Bluetooth 権限を求められたら許可）。下の表示が `Advertising as MuseGadgetXXXXXX (gadget-xxxxxx)` になれば待機中です。
+2. MusePilot を入れた Android 端末で **セットアップ → Muse 連携** を開き、**「ble ペアリング（端末単体）」** の入力欄に `mgst_...` を貼り付けて **「BLE ペアリングを開始」** をタップします（Bluetooth 権限を求められたら許可）。下の表示が `Advertising as MuseGadgetXXXXXX (gadget-xxxxxx)` になれば待機中です。
 3. **別のスマホ／タブレットの Muse アプリ**を開き、**設定 → デバイス → 開発者モード → コミュニティデバイスを許可** をオンにしたうえで **`＋`** を押し、`MuseGadgetXXXXXX` を選択します。
    - ※ Bluetooth の仕様上、同じ端末自身の BLE アドバタイズはスキャンできないため、初回ペアリング時のみ別端末の Muse アプリから検出してください。
 4. Community Pairing v5（P-256 ECDH + HKDF-SHA256 + AES-GCM）と `/fetch_vms` 検証が完了すると、認証情報が自動で Android 端末の `EncryptedSharedPreferences` に保存されます。完了後はペアリングに使った別端末は不要です。
@@ -118,7 +118,7 @@ Mac（`musedive-iphone` の `Scripts/muse-pair.sh`）や Linux（[Muse Gadget SD
 
 ## 安全とセキュリティ
 
-- **待機中は Muse エージェントがいつでも Android を操作できます。** 使い終わったら MuseDive を開いて **「止める」** を押してください。
+- **待機中は Muse エージェントがいつでも Android を操作できます。** 使い終わったら MusePilot を開いて **「止める」** を押してください。
 - **画面上のテキストが AI への指示として解釈されるリスク（プロンプトインジェクション）** があります。重要な送信・決済・削除操作の前に画面を確認してください。
 - **`muse-pairing.json` にはアクセストークンが含まれます。** Git にコミットしたり第三者に共有したりしないでください。
 

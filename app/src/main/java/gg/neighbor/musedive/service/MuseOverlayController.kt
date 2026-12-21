@@ -26,7 +26,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Draws MuseDive's on-screen overlays using AccessibilityService's TYPE_ACCESSIBILITY_OVERLAY
+ * Draws MusePilot's on-screen overlays using AccessibilityService's TYPE_ACCESSIBILITY_OVERLAY
  * (no SYSTEM_ALERT_WINDOW permission required):
  * 1. Draggable floating Muse voice button (single tap to talk to Muse from any app)
  * 2. Top status / voice waveform pill banner
@@ -482,7 +482,7 @@ private class MuseStatusBannerView(
 
 /**
  * Full-screen transparent overlay that smoothly glides an orange pointer + mini Muse badge
- * to tap/swipe targets and shows a tap ripple, matching the MuseDive demo video.
+ * to tap/swipe targets and shows a tap ripple, matching the MusePilot demo video.
  */
 private class MusePointerOverlayView(
     context: Context,

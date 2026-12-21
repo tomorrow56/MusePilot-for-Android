@@ -398,8 +398,8 @@ class MuseBridge(private val context: Context) {
         private const val PREFS_NAME = "gg.neighbor.musedive.muse_v1"
         private const val KEY_PAIRING = "pairing_json"
         const val VERSION = "0.2.0"
-        const val USER_AGENT = "musedive-android/$VERSION"
-        const val DISPLAY_NAME = "MuseDive Android"
+        const val USER_AGENT = "musepilot-android/$VERSION"
+        const val DISPLAY_NAME = "MusePilot Android"
 
         fun registeredCommands(): JSONObject {
             val result = " Waits for the screen to settle. Returns UI texts with coordinates, settled and screen_changed."
@@ -508,7 +508,7 @@ class MuseBridge(private val context: Context) {
                 )
                 .put(
                     "device.health",
-                    cmd(desc = "Report MuseDive Android status: AccessibilityService, screenshot capability, Muse connection, and logical screen dimensions.", timeoutMs = 15_000)
+                    cmd(desc = "Report MusePilot Android status: AccessibilityService, screenshot capability, Muse connection, and logical screen dimensions.", timeoutMs = 15_000)
                 )
                 .put(
                     "device.guide",
@@ -517,9 +517,9 @@ class MuseBridge(private val context: Context) {
         }
 
         val DEVICE_GUIDE = """
-            # MuseDive Android Controller
+            # MusePilot Android Controller
 
-            This gadget is MuseDive for Android running natively on the user's Android device. It uses Android's AccessibilityService to read live UI elements and bounds, capture screenshots (Android 11+), dispatch pixel-accurate taps and swipes, enter Japanese/English/emoji text, and launch installed apps directly without any external hardware.
+            This gadget is MusePilot for Android running natively on the user's Android device. It uses Android's AccessibilityService to read live UI elements and bounds, capture screenshots (Android 11+), dispatch pixel-accurate taps and swipes, enter Japanese/English/emoji text, and launch installed apps directly without any external hardware.
 
             ## How to operate any app (Observe -> Act -> Verify)
 
@@ -531,7 +531,7 @@ class MuseBridge(private val context: Context) {
 
             ## Notes
             - Coordinates are logical dp with origin `(0, 0)` at top-left.
-            - Commands require the MuseDive Accessibility Service to be enabled and MuseDive to be waiting. Call `device.health` if an action reports not ready.
+            - Commands require the MusePilot Accessibility Service to be enabled and MusePilot to be waiting. Call `device.health` if an action reports not ready.
         """.trimIndent()
     }
 }
@@ -662,7 +662,7 @@ class ActiveNoiseSession(
                             .put("platform", "android")
                             .put("version", MuseBridge.VERSION)
                             .put("device_family", "gadget")
-                            .put("model_id", "musedive-android")
+                            .put("model_id", "musepilot-android")
                             .put("metadata", JSONObject().put("model_name", android.os.Build.MODEL ?: "Android"))
                             .put("is_wakeup_supported", false)
                             .put("commands_v2", commands)

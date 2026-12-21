@@ -1,8 +1,8 @@
-# MuseDive for Android — ローカル開発 引き継ぎ資料
+# MusePilot for Android — ローカル開発 引き継ぎ資料
 
 最終更新: 2026-12-20（コミット `d3076a4`、バージョン 0.4.0 / versionCode 4 時点）
 
-このドキュメントは、MuseDive for Android の開発をローカル環境で引き継ぐための資料です。
+このドキュメントは、MusePilot for Android（旧称 MuseDive for Android）の開発をローカル環境で引き継ぐための資料です。
 
 ---
 
@@ -13,7 +13,7 @@ Meta Muse クラウド VM と Noise XX プロトコル（WebSocket 越し）で�
 （`AccessibilityService`）経由で画面情報の読み取りとアプリ操作を Muse に実行させるガジェットアプリ。
 ESP32 / Bluetooth HID は使わず、Android 端末単体で動作する。
 
-- リポジトリ: https://github.com/tomorrow56/musedive-android （Public、Apache 2.0、NOTICE 同梱）
+- リポジトリ: https://github.com/tomorrow56/MusePilot-for-Android （Public、Apache 2.0、NOTICE 同梱）
 - パッケージ名: `gg.neighbor.musedive`
 - minSdk 26 / targetSdk・compileSdk 35 / JVM 17 / Kotlin + Jetpack Compose
 - 実機動作確認: Pixel 8a / Android 16（音声連続会話・画面操作まで確認済み）
@@ -25,7 +25,7 @@ ESP32 / Bluetooth HID は使わず、Android 端末単体で動作する。
 3. リポジトリをクローンして Android Studio で開く:
 
    ```sh
-   git clone https://github.com/tomorrow56/musedive-android.git
+   git clone https://github.com/tomorrow56/MusePilot-for-Android.git
    ```
 
 4. ビルド & テスト（CLI の場合）:
@@ -164,13 +164,13 @@ Muse は操作中の中間メッセージに返答をチェインすることが
 |---|---|
 | 音声チャットの送受信 | `adb logcat -s MuseVoice`（各行のイベント解析状況が出る） |
 | BLE ペアリング | `adb logcat` で `MuseBlePairer` / `MuseLink` 関連タグ |
-| ユーザー補助の状態 | 設定 → ユーザー補助 → MuseDive コントローラー |
+| ユーザー補助の状態 | 設定 → ユーザー補助 → MusePilot コントローラー |
 
 ## 8. 今後の改善候補（未着手）
 
 - `MuseTurn` 相当の高度なターン追跡への置き換え（`seq` ベースのリプレイ抑制、
   `task.status` 完了待ち、リプレイ行のミュート時間枠を撤廃できる）
-- スレッドタイトルを「MuseDive」に近づける工夫（初回メッセージにテキストを含める等。効果は未検証）
+- スレッドタイトルを「MusePilot」に近づける工夫（初回メッセージにテキストを含める等。効果は未検証）
 - ウェイクワード / ハンズフリー起動
 - 返答読み上げの途中キャンセル（barge-in）
 - リリース署名（公開配布するなら debug ではなく release 鍵へ）

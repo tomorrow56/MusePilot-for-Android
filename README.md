@@ -1,4 +1,4 @@
-# MuseDive for Android
+# MusePilot for Android
 
 [日本語](README.ja.md)
 
@@ -14,12 +14,12 @@ Connects your Android phone directly to your Muse agent over the Muse Gadget Noi
   - `Noise_XX_25519_AESGCM_SHA256` handshake + chunked protobuf transport over `wss://hatch.metaaivm.com/v1/noise`
   - Automatic VM discovery (`/fetch_vms`), token refresh (`/device_token/refresh`), and `/fs/upload` for full-resolution JPEG screenshots
   - Encrypted credential storage via `EncryptedSharedPreferences` + optional `cacheDir/muse-pairing.json` staging
-- **Full MuseDive Command Set**:
+- **Full MusePilot Command Set**:
   - `phone.screen`, `camera.capture`, `phone.tap`, `phone.type`, `phone.key`, `phone.swipe`, `phone.open`, `phone.home`, `phone.back`, `phone.run` (`ADVPILOT 1`), `device.health`, `device.guide`
 - **Voice Talk, Floating Overlay & Animated Pointer**:
   - Draggable floating Muse button (`TYPE_ACCESSIBILITY_OVERLAY`, no extra overlay permission required) — tap from any app to speak to Muse (`/chat/stream` + `/chat/subscribe`), hear spoken replies via `TextToSpeech`, and see a top voice-waveform / status banner
   - Animated orange Muse pointer & tap ripple that glides to tap/swipe targets (automatically hidden during screenshots)
-  - Voice chat is posted to a dedicated Muse side chat (created automatically on first use) instead of the main chat, keeping all MuseDive conversation in one thread
+  - Voice chat is posted to a dedicated Muse side chat (created automatically on first use) instead of the main chat, keeping all MusePilot conversation in one thread
 - **Instrument-Style Jetpack Compose UI**:
   - Light & Dark themes matching `musedive-iphone/docs/DESIGN.md`
   - English & Japanese localization (`values` / `values-ja`)
@@ -37,14 +37,14 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 ## Setup on Android
 
 1. **Install the APK**:
-   - Download `app-debug.apk` directly on Android from [GitHub Releases (`latest-debug`)](https://github.com/tomorrow56/musedive-android/releases/tag/latest-debug) and open it to install, **or**
+   - Download `app-debug.apk` directly on Android from [GitHub Releases (`latest-debug`)](https://github.com/tomorrow56/MusePilot-for-Android/releases/tag/latest-debug) and open it to install, **or**
    - Install from a PC via `adb install app/build/outputs/apk/debug/app-debug.apk`.
-2. Open **MuseDive → Setup**:
-   - **01 (Accessibility Service)**: Enable **MuseDive Controller** in Android Accessibility Settings.
+2. Open **MusePilot → Setup**:
+   - **01 (Accessibility Service)**: Enable **MusePilot Controller** in Android Accessibility Settings.
      - **Android 13–16 Restricted Settings note (when installed from Chrome / outside Google Play)**:
-       1. First tap **Settings → Accessibility → MuseDive Controller** once so Android shows the *"Restricted setting / App was denied access"* dialog.
-       2. Then open **Settings → Apps → All apps → MuseDive** (App Info) and enable **Allow restricted settings** (at the bottom of App Info on Android 15/16, or under the top-right `⋮` menu on Android 13/14).
-       3. Return to **Settings → Accessibility → MuseDive Controller** and turn it on.
+       1. First tap **Settings → Accessibility → MusePilot Controller** once so Android shows the *"Restricted setting / App was denied access"* dialog.
+       2. Then open **Settings → Apps → All apps → MusePilot** (App Info) and enable **Allow restricted settings** (at the bottom of App Info on Android 15/16, or under the top-right `⋮` menu on Android 13/14).
+       3. Return to **Settings → Accessibility → MusePilot Controller** and turn it on.
        4. *(Alternative via PC)* `adb shell appops set gg.neighbor.musedive ACCESS_RESTRICTED_SETTINGS allow` (or installing via `adb install` avoids Restricted Settings altogether).
    - **02 (Notifications)**: Allow notifications (Android 13+) for the foreground service.
    - **03 (Muse Link)**: Pair directly via BLE:
@@ -62,7 +62,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Security Note
 
-While **Waiting for instructions**, MuseDive accepts actions from your paired Muse agent. Open MuseDive and tap **Stop** to end control.
+While **Waiting for instructions**, MusePilot accepts actions from your paired Muse agent. Open MusePilot and tap **Stop** to end control.
 
 ## License
 
