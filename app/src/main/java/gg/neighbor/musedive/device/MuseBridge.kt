@@ -6,9 +6,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import gg.neighbor.musedive.core.MuseChatAck
-import gg.neighbor.musedive.core.MuseChatRow
-import gg.neighbor.musedive.core.MuseChatTurn
 import gg.neighbor.musedive.core.MuseControlDecoder
 import gg.neighbor.musedive.core.MuseControlFraming
 import gg.neighbor.musedive.core.MuseHeader
@@ -18,6 +15,11 @@ import gg.neighbor.musedive.core.MusePairingRecord
 import gg.neighbor.musedive.core.MuseServerHosts
 import gg.neighbor.musedive.core.MuseServiceFrame
 import gg.neighbor.musedive.core.MuseServiceType
+import gg.neighbor.musedive.core.MuseTurn
+import gg.neighbor.musedive.core.MuseTurnEvent
+import gg.neighbor.musedive.core.MuseTurnException
+import gg.neighbor.musedive.core.MuseTurnReader
+import gg.neighbor.musedive.core.MuseReplayScope
 import gg.neighbor.musedive.core.MuseVM
 import gg.neighbor.musedive.core.MuseVMSelector
 import gg.neighbor.musedive.core.MuseVoiceNote
@@ -53,7 +55,6 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 
 data class MuseBridgeState(
     val paired: Boolean = false,
@@ -554,6 +555,12 @@ class ActiveNoiseSession(
         data object Unpaired : Outcome()
     }
 
+    private companion object {
+        // Hard cap for one voice turn; the turn normally ends earlier on
+        // task.status terminal or reply quiet.
+        const val TURN_LIMIT_MS = 120_000L
+    }
+
     private val inbound = Channel<ByteArray>(Channel.UNLIMITED)
     private val openSignal = CompletableDeferred<Int>()
     private var failureReason: String? = null
@@ -567,6 +574,9 @@ class ActiveNoiseSession(
     private val httpBuffers = ConcurrentHashMap<Long, Pair<Int, ByteArrayOutputStream>>()
     private val streamHandlers = ConcurrentHashMap<Long, (MuseServiceFrame) -> Unit>()
     private val invokeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Retired chat IDs of earlier voice turns on this connection: replays of them on a
+    // side-chat subscription never reach the next turn (replaces the old mute window).
+    private val replayScope = MuseReplayScope()
 
     fun close() {
         webSocket?.close(1000, "client closing")
@@ -761,15 +771,57 @@ class ActiveNoiseSession(
         )
 
         val turnLock = Any()
-        val turn = MuseChatTurn()
+        val turn = MuseTurn(sessionId, ownsChat = true, replayScope = replayScope)
+        val reader = MuseTurnReader(turn)
         val pending = ByteArrayOutputStream()
         val subscribed = AtomicBoolean(true)
-        val lastReplyMs = AtomicLong(0L)
+        val spokenIds = HashSet<String>()
         var heardShown = ""
-        // While muted, rows are dropped without entering the turn: subscribing to a side
-        // chat replays its history first, and everything before this turn's note is old.
-        var muted = true
         var statusDeferred = CompletableDeferred<Int>()
+
+        // Speaks each finished reply once and surfaces the note's transcription once.
+        fun dispatch(events: List<MuseTurnEvent>) {
+            if (events.isEmpty()) {
+                var newHeard: String? = null
+                synchronized(turnLock) {
+                    if (reader.heard.isNotEmpty() && reader.heard != heardShown) {
+                        heardShown = reader.heard
+                        newHeard = reader.heard
+                    }
+                }
+                if (newHeard != null) onHeard(newHeard!!)
+                return
+            }
+            val replies = mutableListOf<String>()
+            var newHeard: String? = null
+            synchronized(turnLock) {
+                for (event in events) {
+                    when (event) {
+                        is MuseTurnEvent.ReplyChanged -> {
+                            val reply = event.value
+                            if (reply.done && reply.text.isNotEmpty() && spokenIds.add(reply.messageId)) {
+                                replies.add(reply.text)
+                            }
+                        }
+                        is MuseTurnEvent.Status -> {
+                            android.util.Log.d(
+                                "MuseVoice",
+                                "agent.status code=${event.value.activityCode} text=${event.value.activityText}",
+                            )
+                        }
+                        MuseTurnEvent.TaskFinished -> {
+                            android.util.Log.d("MuseVoice", "task finished")
+                        }
+                    }
+                }
+                if (reader.heard.isNotEmpty() && reader.heard != heardShown) {
+                    heardShown = reader.heard
+                    newHeard = reader.heard
+                }
+            }
+            for (reply in replies) onReply(reply)
+            if (newHeard != null) onHeard(newHeard!!)
+        }
 
         fun consume(data: ByteArray) {
             if (data.isEmpty()) return
@@ -792,38 +844,34 @@ class ActiveNoiseSession(
                 }
             }
             for (line in lines) {
-                val row = MuseChatRow.parse(line)
-                if (row == null) {
-                    if (line.isNotBlank()) {
-                        android.util.Log.d("MuseVoice", "unparsed row: ${line.take(160)}")
-                    }
+                val trimmed = line.trim()
+                if (trimmed.isEmpty()) continue
+                val event = try {
+                    JSONObject(trimmed)
+                } catch (_: Exception) {
+                    null
+                }
+                if (event == null || event.optString("type") != "event") {
+                    android.util.Log.d("MuseVoice", "unparsed row: ${trimmed.take(160)}")
                     continue
                 }
-                var replyText: String? = null
-                var newHeard: String? = null
-                var dropped = false
-                synchronized(turnLock) {
-                    if (muted) {
-                        dropped = true
-                    } else {
-                        replyText = turn.accept(row)
-                        if (replyText != null) {
-                            lastReplyMs.set(System.currentTimeMillis())
-                        }
-                        if (turn.heard.isNotEmpty() && turn.heard != heardShown) {
-                            heardShown = turn.heard
-                            newHeard = turn.heard
-                        }
+                val events = synchronized(turnLock) {
+                    try {
+                        reader.take(event)
+                    } catch (e: MuseTurnException) {
+                        android.util.Log.w("MuseVoice", "turn bound exceeded: ${e.message}")
+                        emptyList()
                     }
                 }
+                val payload = event.optJSONObject("payload")
                 android.util.Log.d(
                     "MuseVoice",
-                    "event=${row.event} mid=${row.messageId.take(8)} replyTo=${row.replyTo.take(8)} " +
-                        "ready=${row.ready} textLen=${row.text.length} accepted=${replyText != null}" +
-                        if (dropped) " (replay)" else "",
+                    "event=${event.optString("event")} seq=${event.opt("seq")} " +
+                        "mid=${payload?.optString("message_id").orEmpty().take(8)} " +
+                        "replyTo=${payload?.optString("reply_to_message_id").orEmpty().take(8)} " +
+                        "status=${payload?.optString("status").orEmpty()} out=${events.size}",
                 )
-                if (replyText != null) onReply(replyText!!)
-                if (newHeard != null) onHeard(newHeard!!)
+                dispatch(events)
             }
         }
 
@@ -885,17 +933,9 @@ class ActiveNoiseSession(
                 // so the note goes first and the subscription reopens on it after the ack.
                 closeSubscription(subId)
                 active = false
-                synchronized(turnLock) { muted = false }
-            } else {
-                // Existing chat: the subscription replays its history. Rows of this turn
-                // cannot exist before the note is sent, so everything in this grace window
-                // is replayed history and stays muted.
-                val drainUntil = System.currentTimeMillis() + 1_200L
-                while (subscribed.get() && System.currentTimeMillis() < drainUntil) {
-                    delay(100L)
-                }
-                synchronized(turnLock) { muted = false }
             }
+            // Replayed history is dropped by the reader until the ack binds this turn's
+            // user message, and by the shared replay scope afterwards — no mute window.
 
             val (noteId, noteFrames) = try {
                 t.encryptHttpRequest(
@@ -919,8 +959,12 @@ class ActiveNoiseSession(
             httpBuffers.remove(noteId)
             val status = ackResult?.first ?: 0
             val ackBody = ackResult?.second ?: ByteArray(0)
-            val ack = if (status in 200..299) MuseChatAck.parse(ackBody) else null
-            if (ack == null) {
+            val ackJson = try {
+                JSONObject(String(ackBody, Charsets.UTF_8))
+            } catch (_: Exception) {
+                null
+            }
+            if (status !in 200..299 || ackJson == null) {
                 return MuseVoiceOutcome.Failed(
                     if (status == 0) "No answer from Muse" else "Muse did not accept it ($status)",
                 )
@@ -935,36 +979,42 @@ class ActiveNoiseSession(
                 active = true
             }
 
-            val earlyReplies: List<String>
-            var newHeard: String? = null
-            synchronized(turnLock) {
-                earlyReplies = turn.acknowledged(ack)
-                if (earlyReplies.isNotEmpty()) {
-                    lastReplyMs.set(System.currentTimeMillis())
+            val ackEvents = synchronized(turnLock) {
+                try {
+                    reader.acknowledge(ackJson, fresh)
+                } catch (e: MuseTurnException) {
+                    android.util.Log.w("MuseVoice", "ack rejected: ${e.message}")
+                    null
                 }
-                if (turn.heard.isNotEmpty() && turn.heard != heardShown) {
-                    heardShown = turn.heard
-                    newHeard = turn.heard
-                }
-            }
-            if (newHeard != null) onHeard(newHeard!!)
-            for (r in earlyReplies) onReply(r)
+            } ?: return MuseVoiceOutcome.Failed("Muse did not acknowledge the side chat")
+            dispatch(ackEvents)
 
+            // The turn ends when Muse's task goes terminal (settled) or goes quiet with
+            // text already in hand (complete) — not on a fixed post-reply timer.
             val beganMs = System.currentTimeMillis()
             while (subscribed.get()) {
                 delay(200L)
                 val now = System.currentTimeMillis()
-                val last = lastReplyMs.get()
-                if (last > 0L) {
-                    if (now - last >= 4_000L) break
-                } else if (now - beganMs >= 60_000L) {
-                    break
+                val finished = synchronized(turnLock) {
+                    turn.settled(now) || (reader.replyText().isNotEmpty() && turn.complete(now))
                 }
+                if (finished || now - beganMs >= TURN_LIMIT_MS) break
             }
 
-            val count = synchronized(turnLock) { turn.replies.size }
+            // Speak any reply text that never reached a done state (a partial answer).
+            val partial = synchronized(turnLock) {
+                turn.replyMap.values
+                    .filter { it.text.isNotEmpty() && it.messageId !in spokenIds }
+                    .map { it.text }
+            }
+            for (reply in partial) onReply(reply)
+
+            val count = synchronized(turnLock) {
+                turn.replyMap.values.count { it.text.isNotEmpty() }
+            }
             return if (count == 0) MuseVoiceOutcome.NoReply else MuseVoiceOutcome.Replied(count)
         } finally {
+            synchronized(turnLock) { turn.retire() }
             if (active) {
                 closeSubscription(subId)
             } else {

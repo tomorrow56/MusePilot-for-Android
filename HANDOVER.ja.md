@@ -73,8 +73,9 @@ app/src/main/java/gg/neighbor/musedive/
 │   │                       フレーム暗号化、HTTP-over-Noise トランスポート、サービスフレーム
 │   ├── MusePairing.kt    … Community Pairing v5（P-256 ECDH / HKDF-SHA256 / AES-GCM）と
 │   │                       BLE チャンクフレーミング（純粋ロジック、テスト可能）
-│   ├── MuseVoice.kt      … 音声メモ WAV/JSON body 生成、チャット応答解析
-│   │                       （MuseChatAck / MuseChatRow / MuseChatTurn / VoiceEndDetector）
+│   ├── MuseVoice.kt      … 音声メモ WAV/JSON body 生成、VoiceEndDetector
+│   ├── MuseTurn.kt       … MuseTurn 相当のターン追跡（seq リプレイ抑制、task.status
+│   │                       完了検知、display_text 優先の最終テキスト、ReplayScope）
 │   ├── PilotPlan.kt      … ガジェットコマンド仕様（device.guide の内容）
 │   └── ScreenText.kt     … AccessibilityNodeInfo → 画面テキスト変換
 ├── device/
@@ -125,9 +126,12 @@ app/src/main/java/gg/neighbor/musedive/
   1. `{"session_id": ...}` で subscribe → 404 ならスレッド未作成
   2. 音声メモの送信自体がスレッドを作成するので、先にメモを送る
   3. ack 後に subscribe を開き直して返答イベントを受信
-- 既存スレッドの場合: subscribe を先に開いてからメモを送る。subscribe は**履歴を再生**するため、
-  メモ送信前の 1.2 秒間に届く行は過去ログとして破棄する（`muted` フラグ。これが無いと
-  過去の返答を再度読み上げてしまう）
+- 既存スレッドの場合: subscribe を先に開いてからメモを送る。subscribe は**履歴を再生**するが、
+  ターン追跡（`core/MuseTurn.kt`）が `seq` 降順チェックと「ack で確定した自分の user メッセージ
+  以降の行だけを採用する」ルーティングで過去ログを棄却する。さらに `ReplayScope` が前ターンの
+  メッセージ ID を退役済みとして共有し、過去行が紛れ込んでも feed 層で落とす
+  （旧実装の 1.2 秒 `muted` 窓は撤廃済み）。ターン終了は `task.status` の終端 or
+  3 秒無言で判定する（旧実装の「最終返答から 4 秒」固定タイマーは撤廃済み）
 - **スレッド名は指定できない**: Muse が内容から自動命名する（初回は音声メモ起因で
   「Transcribe audio file」になった）。タイトル用の API フィールドは存在しない。
 - 参考実装: [facebookincubator/muse-gadget-sdk](https://github.com/facebookincubator/muse-gadget-sdk)
@@ -138,10 +142,12 @@ app/src/main/java/gg/neighbor/musedive/
 
 ### 返答フィルタの注意点（過去のバグ）
 
-`MuseChatTurn` は当初「音声メモへの直接返答（parent チェイン）だけを受け付ける」フィルタだったが、
+旧 `MuseChatTurn` は当初「音声メモへの直接返答（parent チェイン）だけを受け付ける」フィルタだったが、
 Muse は操作中の中間メッセージに返答をチェインすることがあり、最終返答が捨てられて読み上げられない
-バグがあった（`13ad8da` で parent チェックを撤廃）。返答が届かない問題が再発したら
-`adb logcat -s MuseVoice` で各行（event/mid/replyTo/ready/textLen/accepted）を確認すること。
+バグがあった（`13ad8da` で parent チェックを撤廃）。現行の `MuseTurn` は「自分の user メッセージ以降
+の行 + 自分か既採用返答を親に持つ行」を採る `_ReplyReader` 方式で、専用サイドチャット上のイベントは
+`owns_chat` として全件受理する。返答が届かない問題が再発したら
+`adb logcat -s MuseVoice` で各行（event/seq/mid/replyTo/status）を確認すること。
 
 ## 6. 実機特有の注意点
 
@@ -168,8 +174,10 @@ Muse は操作中の中間メッセージに返答をチェインすることが
 
 ## 8. 今後の改善候補（未着手）
 
-- `MuseTurn` 相当の高度なターン追跡への置き換え（`seq` ベースのリプレイ抑制、
-  `task.status` 完了待ち、リプレイ行のミュート時間枠を撤廃できる）
+- フォローアップターン（`acknowledge(follow_up)`、`expect_follow_up`）の移植：
+  公式 SDK では 1 ターン内で追加送信を追跡できる。現行は 1 メモ = 1 ターン固定
+- `agent.status` の `activity_code` を UI バナー（「考えています…」等）に反映する
+  （現状は logcat 出力のみ）
 - スレッドタイトルを「MusePilot」に近づける工夫（初回メッセージにテキストを含める等。効果は未検証）
 - ウェイクワード / ハンズフリー起動
 - 返答読み上げの途中キャンセル（barge-in）
